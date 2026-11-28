@@ -54,11 +54,11 @@ the adopted state.
 
 - Upstream repository:
   `https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation.git`
-- Pinned tag: `v5.1.0`
-- Pinned revision: `75c834bd8519dc7b5adc4d24f16bf393cfd1ecdf` (the commit the
-  `v5.1.0` tag dereferences to)
+- Pinned tag: `v5.2.0`
+- Pinned revision: `a9ab7fd5e9f7f64bc491de566c2dcf7f92aa5749` (the commit the
+  `v5.2.0` tag dereferences to)
 - Upstream version: `5.1.0`
-- Pinned on: `2026-11-12`
+- Pinned on: `2026-11-28`
 
 Re-validation uses the shared reader through the repository's gate:
 
@@ -72,7 +72,7 @@ repository's pointer, then runs CEREBRUM's model drift, strict
 parser-acceptance and exported-runtime tests.
 The syntax authority is `docs/gnn/reference/gnn_syntax.md` in that checkout.
 For new integrations, start from the upstream [framework integration
-guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/75c834bd8519dc7b5adc4d24f16bf393cfd1ecdf/docs/gnn/integration/framework_integration_guide.md)
+guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/a9ab7fd5e9f7f64bc491de566c2dcf7f92aa5749/docs/gnn/integration/framework_integration_guide.md)
 and the [downstream adoption
 guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/1f3abb56e25886dfa6ddc49c76af7b723941485a/docs/gnn/integration/downstream_adoption.md).
 
