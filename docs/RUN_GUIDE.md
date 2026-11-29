@@ -72,8 +72,8 @@ Commands live in `scripts/gate.py`; this table only says what each arm covers.
 `./run.sh all` runs `lint`, `types`, `docs`, `test`, `gnn` in that order — the
 same five steps the two CI jobs run between them.
 
-The `gnn` arm calls the shipped reader: the pin is `v5.2.1`
-(`c0becd6aa1bf55e5b865c2fb96ae121232f2c6ca`), which contains
+The `gnn` arm calls the shipped reader: the pin is `v5.3.0`
+(`8db7dab691a9707854f7aa9622b3e2c269383332`), which contains
 `src/gnn/importers.py`, so `python -m gnn.importers check --repo .
 --require-pointer` runs from the interpreter the arm provisions and against the
 parser that pin names. The local reader the interim state carried — and the
