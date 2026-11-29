@@ -11,8 +11,8 @@ gate: `./run.sh gnn` (see [../docs/RUN_GUIDE.md](../docs/RUN_GUIDE.md)).
 | Pin file | `.github/gnn-pin.json` |
 | Schema | `gnn-importer-pin/v1` |
 | Upstream | `ActiveInferenceInstitute/Generalized_Notation_Notation` |
-| Tag | `v5.2.1` |
-| Revision | `c0becd6aa1bf55e5b865c2fb96ae121232f2c6ca` |
+| Tag | `v5.3.0` |
+| Revision | `8db7dab691a9707854f7aa9622b3e2c269383332` |
 | Recorded | `2026-11-28` |
 | Specification directory | `models` |
 | Specification files | `models/case_conditioned_active_inference.gnn.md` |
