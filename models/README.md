@@ -66,9 +66,9 @@ The arm provisions the pinned runtime, runs `python -m gnn.importers check
 --repo . --require-pointer` from that runtime against the pin and this
 repository's pointer, then runs CEREBRUM's model drift, strict
 parser-acceptance and exported-runtime tests.
-Use the [syntax reference](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/8db7dab691a9707854f7aa9622b3e2c269383332/docs/gnn/reference/gnn_syntax.md),
-[framework integration guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/8db7dab691a9707854f7aa9622b3e2c269383332/docs/gnn/integration/framework_integration_guide.md),
-and [downstream adoption guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/8db7dab691a9707854f7aa9622b3e2c269383332/docs/gnn/integration/downstream_adoption.md)
+Use the [syntax reference](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/e2bba8ae2bb5c656558a59cfa5927229f3f4e436/docs/gnn/reference/gnn_syntax.md),
+[framework integration guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/e2bba8ae2bb5c656558a59cfa5927229f3f4e436/docs/gnn/integration/framework_integration_guide.md),
+and [downstream adoption guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/e2bba8ae2bb5c656558a59cfa5927229f3f4e436/docs/gnn/integration/downstream_adoption.md)
 from the same source revision.
 
 ## Claim boundary
