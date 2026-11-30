@@ -13,7 +13,8 @@ gate: `./run.sh gnn` (see [../docs/RUN_GUIDE.md](../docs/RUN_GUIDE.md)).
 | Upstream | `ActiveInferenceInstitute/Generalized_Notation_Notation` |
 | Tag | `v5.3.0` |
 | Revision | `8db7dab691a9707854f7aa9622b3e2c269383332` |
-| Recorded | `2026-11-28` |
+| Package version | `5.3.0` |
+| Recorded | `2026-11-29` |
 | Specification directory | `models` |
 | Specification files | `models/case_conditioned_active_inference.gnn.md` |
 
@@ -58,19 +59,14 @@ and this pointer; this repository carries no copy of that logic.
 
 ## Adopted: one reader, no local copy
 
-GNN `v5.1.0` at `75c834bd8519dc7b5adc4d24f16bf393cfd1ecdf` is the first pinned
-release that contains `src/gnn/importers.py`. The previous pin, `v5.0.3` at
-`8f293d9ba810e6eda5c09842d9c7ed9ffa5f92c1`, predates the module, so the
-intervening state kept a local reader — `load_pin` in
-`scripts/gnn_checkout.py`, with the pointer regressions that tested its own pin
-shape — and could not call `python -m gnn.importers`.
-
-This change advances the pin to `v5.1.0`, deletes that reader and the tests for
-its pin shape, and runs the shipped reader from the environment the arm already
-builds. `validate`, `pin-commit-shape`, `pin-tag-mismatch`, `spec-missing`,
-`spec-invalid` and the `pointer-*` codes are the reader's findings now; the
-copy carried no unique coverage. No copy of `importers.py` is vendored and no
-newer reader is overlaid on an older parser.
+The original shared-reader cutover advanced the pin from GNN `v5.0.3`
+(`8f293d9ba810e6eda5c09842d9c7ed9ffa5f92c1`) to `v5.1.0`
+(`75c834bd8519dc7b5adc4d24f16bf393cfd1ecdf`), the first pinned release with
+`src/gnn/importers.py`. It replaced the local reader and its pointer tests
+with the shared reader. The current pin above supplies both the parser and
+reader from the same source revision. The shared reader reports findings such
+as `pin-commit-shape`, `pin-tag-mismatch`, `spec-missing`, `spec-invalid` and the
+`pointer-*` codes.
 
 The check covers the one declared specification. It is not a scan of every
 `*.gnn.md` in the tree, and it says nothing about behavioural or biological
