@@ -25,9 +25,10 @@ and a hand-written GNN job, and nothing else:
 
 Dropping the 3.10–3.12 legs is a deliberate trade: they re-ran the same suite in
 three more environments and CI is billing-locked for this organisation, so they
-cost the most and reported nothing locally. `requires-python = ">=3.10"` still
-describes the supported range; re-add a leg if version drift becomes a real
-risk. The job that runs the suite is now named `gate` (display name
+cost the most and reported nothing locally. The package requires Python 3.12
+or later. The project environment and CI use Python 3.13 by default. Re-add a
+leg if version drift becomes a real risk. The job that runs the suite is now
+named `gate` (display name
 `gate (Python 3.13)`) instead of `pytest (Python 3.x)`, so a branch-protection
 rule that requires the old contexts needs updating when Actions billing returns;
 the `gnn conformance (pinned)` job keeps its key (`gnn-conformance`) and display

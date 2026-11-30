@@ -21,7 +21,8 @@ This guide helps new developers get started with the CEREBRUM framework. It cove
 
 Before you begin, ensure you have the following installed:
 
-- Python 3.9+ (the reference implementation lives in `src/`)
+- Python 3.12 or later. The locked project environment and CI use Python 3.13
+  by default. See the [gate environment](../RUN_GUIDE.md#environment).
 - Git for version control
 - [uv](https://docs.astral.sh/uv/) (recommended) for dependency management
 
