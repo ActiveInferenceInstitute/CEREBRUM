@@ -52,13 +52,9 @@ the adopted state.
 
 ## Upstream pin
 
-- Upstream repository:
-  `https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation.git`
-- Pinned tag: `v5.3.0`
-- Pinned revision: `8db7dab691a9707854f7aa9622b3e2c269383332` (the commit the
-  `v5.3.0` tag dereferences to)
-- Upstream version: `5.1.0`
-- Pinned on: `2026-11-28`
+[The machine-readable pin](../.github/gnn-pin.json) records the release tag,
+source revision, package version, and record date. [The conformance pointer](../.github/GNN.md#pin)
+shows those coordinates alongside the gate that reads them.
 
 Re-validation uses the shared reader through the repository's gate:
 
@@ -70,11 +66,10 @@ The arm provisions the pinned runtime, runs `python -m gnn.importers check
 --repo . --require-pointer` from that runtime against the pin and this
 repository's pointer, then runs CEREBRUM's model drift, strict
 parser-acceptance and exported-runtime tests.
-The syntax authority is `docs/gnn/reference/gnn_syntax.md` in that checkout.
-For new integrations, start from the upstream [framework integration
-guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/8db7dab691a9707854f7aa9622b3e2c269383332/docs/gnn/integration/framework_integration_guide.md)
-and the [downstream adoption
-guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/1f3abb56e25886dfa6ddc49c76af7b723941485a/docs/gnn/integration/downstream_adoption.md).
+Use the [syntax reference](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/8db7dab691a9707854f7aa9622b3e2c269383332/docs/gnn/reference/gnn_syntax.md),
+[framework integration guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/8db7dab691a9707854f7aa9622b3e2c269383332/docs/gnn/integration/framework_integration_guide.md),
+and [downstream adoption guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/8db7dab691a9707854f7aa9622b3e2c269383332/docs/gnn/integration/downstream_adoption.md)
+from the same source revision.
 
 ## Claim boundary
 
