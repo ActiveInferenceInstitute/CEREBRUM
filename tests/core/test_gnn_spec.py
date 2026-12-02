@@ -264,8 +264,8 @@ def test_shared_reader_reports_the_pin_and_pointer_clean(pinned_upstream: Any) -
     assert report["ok"] is True
     assert report["pin"]["path"] == ".github/gnn-pin.json"
     assert report["pin"]["schema"] == "gnn-importer-pin/v1"
-    assert report["pin"]["tag"] == "v5.4.0"
-    assert report["pin"]["recorded"] == "2026-11-30"
+    assert report["pin"]["tag"] == "v5.4.1"
+    assert report["pin"]["recorded"] == "2026-12-02"
     assert report["pin"]["spec_files"] == ["models/case_conditioned_active_inference.gnn.md"]
     assert report["specs"]["count"] == 1
     assert report["specs"]["invalid"] == []
