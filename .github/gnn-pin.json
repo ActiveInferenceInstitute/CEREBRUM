@@ -1,9 +1,9 @@
 {
   "schema": "gnn-importer-pin/v1",
-  "tag": "v5.4.0",
-  "revision": "e2bba8ae2bb5c656558a59cfa5927229f3f4e436",
-  "recorded": "2026-11-30",
-  "version": "5.4.0",
+  "tag": "v5.4.1",
+  "revision": "1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91",
+  "recorded": "2026-12-02",
+  "version": "5.4.1",
   "spec_directory": "models",
   "spec_files": [
     "models/case_conditioned_active_inference.gnn.md"
