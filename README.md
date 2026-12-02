@@ -1,22 +1,24 @@
 # CEREBRUM
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.15170908.svg)](https://doi.org/10.5281/zenodo.15170908)
+[![Paper DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.15231156.svg)](https://doi.org/10.5281/zenodo.15231156)
 [![CI](https://github.com/ActiveInferenceInstitute/CEREBRUM/actions/workflows/ci.yml/badge.svg)](https://github.com/ActiveInferenceInstitute/CEREBRUM/actions/workflows/ci.yml)
 
 CEREBRUM: Case-Enabled Reasoning Engine with Bayesian Representations for Unified Modeling
 
 ## Status
 
-Actively maintained (v1.5.0). The offline unit suite runs and passes on a
+CEREBRUM is actively maintained. Its current software source version is
+[1.5.0](pyproject.toml). The offline unit suite runs and passes on a
 `uv pip install -e ".[dev]"` checkout; `pytest.ini` deselects the opt-in `live`
 network tests by default. The LEXICON and LLM subsystems additionally need
 `OPENROUTER_API_KEY` and network access, so their live paths are not exercised by
-the default run. Paper regeneration needs pandoc, XeLaTeX and Node with
-`mermaid-cli`; it is not part of CI.
+the default run. The [manuscript guide](docs/manuscript/README.md) explains
+the paper build and validation.
 
 ## Contents
 
 - [Overview](#overview)
+- [Publication information](#publication-information)
 - [Project architecture](#project-architecture)
 - [Repository structure](#repository-structure)
 - [Implementation workflow](#implementation-workflow)
@@ -36,10 +38,10 @@ the default run. Paper regeneration needs pandoc, XeLaTeX and Node with
 ## Publication Information
 
 - **Author:** Daniel Ari Friedman
-- **Version:** 1.5.0
+- **Published paper version:** 1.4
 - **Date:** April 16, 2025
-- **DOI:** [10.5281/zenodo.15170907](https://doi.org/10.5281/zenodo.15170907)
-- **Zenodo Record:** [https://zenodo.org/records/15231156](https://zenodo.org/records/15231156)
+- **Paper DOI:** [10.5281/zenodo.15231156](https://doi.org/10.5281/zenodo.15231156)
+- **Archive:** [Zenodo record and PDF](https://zenodo.org/records/15231156)
 - **Institution:** Active Inference Institute
 
 ## Overview
@@ -76,9 +78,9 @@ The CEREBRUM repository is organized into the following structure:
 | `/docs` | Documentation including specifications, guides, and discussions |
 | `/docs/examples` | Detailed documentation for example models |
 | `/docs/languages` | Language-specific implementation guidelines |
-| `/paper` | Academic paper source files and generation tools |
-| `/paper/components` | Paper section components and figures |
-| `/paper/output` | Generated paper outputs in various formats |
+| [`/docs/manuscript`](docs/manuscript/README.md) | Canonical paper, supplements, and pinned template render instructions |
+| [`/paper`](paper/README.md) | Legacy assembler that reads the canonical manuscript |
+| `/paper/output` | Archived PDFs and checked-in figure assets |
 | `/scripts` | Setup, rendering, and maintenance orchestration scripts |
 
 ## Implementation Workflow
@@ -154,33 +156,20 @@ uv run python -m pytest -m unit
 
 ## PDF Documentation
 
-The full documentation for CEREBRUM is available as a PDF file in the `paper/output/` directory, which is generated from the Markdown source files.
+Read the [published version 1.4 PDF](https://zenodo.org/records/15231156/files/CEREBRUM_1-4_April-16-2025.pdf).
+The [canonical manuscript](docs/manuscript/README.md) contains the paper and its twelve supplements.
 
 ### Requirements for PDF Generation
 
-To regenerate the PDF documentation, you need:
-
-- Python 3
-- Node.js with Mermaid CLI (`@mermaid-js/mermaid-cli` `12.x`, pinned in `package.json`; run `npm install` at the repository root)
-- Pandoc
-- XeLaTeX (for PDF generation)
+Use the [manuscript guide](docs/manuscript/README.md#render-and-validate) to
+install the tools and set up the pinned [docxology template](https://github.com/docxology/template/tree/87704feae0a4490ef7dad9c931d268e8c30273c2).
 
 ### Generating the PDF
 
-To regenerate the PDF documentation, run:
-
-```bash
-python3 paper/assemble_paper.py
-```
-
-This script will:
-
-1. Render all Mermaid diagrams from `docs/manuscript/components/figures/` to PNG images
-2. Assemble all markdown components in the correct order
-3. Generate an HTML version of the paper
-4. Create the final PDF file at `paper/output/assembled_paper.pdf`
-
-For more detailed information about the paper building process, please see `paper/README.md`.
+Follow the [render and validation commands](docs/manuscript/README.md#render-and-validate)
+to build from the current manuscript. The template writes
+`output/pdf/CEREBRUM_combined.pdf` and
+`output/reports/validation_report.md`.
 
 ## Use Cases
 
@@ -222,10 +211,8 @@ way:
 
 ## Citation
 
-CEREBRUM is archived on Zenodo and citable via [CITATION.cff](CITATION.cff)
-(GitHub's "Cite this repository" button) or the BibTeX entry below.
-
-If you use CEREBRUM in your research, please cite:
+Use the [preferred paper citation](CITATION.cff) or the BibTeX entry below
+for the archived version 1.4 paper.
 
 ```bibtex
 @misc{friedman2025cerebrum,
@@ -233,10 +220,9 @@ If you use CEREBRUM in your research, please cite:
   title = {CEREBRUM: Case-Enabled Reasoning Engine with Bayesian Representations for Unified Modeling},
   year = {2025},
   month = {April},
-  version = {1.5.0},
-  doi = {10.5281/zenodo.15170907},
-  publisher = {Active Inference Institute},
-  url = {https://github.com/ActiveInferenceInstitute/CEREBRUM}
+  version = {1.4},
+  doi = {10.5281/zenodo.15231156},
+  url = {https://zenodo.org/records/15231156}
 }
 ```
 
