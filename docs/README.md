@@ -10,6 +10,7 @@ CEREBRUM is a synthetic intelligence framework that integrates linguistic case s
 
 This documentation is organized as follows:
 
+- **[Manuscript](manuscript/README.md)** — Read the paper and its twelve supplements, find the published PDF, or run the pinned template renderer.
 - **[Core Specification](architecture/cerebrum_core_spec.md)**: Defines the core components, interfaces, and behaviors required for a compliant implementation
 - **[How It Works](architecture/how_it_works.md)**: Overview of CEREBRUM's core mechanics and architecture
 - **[Getting Started](guides/getting_started.md)**: A beginner's guide to help new developers start using CEREBRUM
