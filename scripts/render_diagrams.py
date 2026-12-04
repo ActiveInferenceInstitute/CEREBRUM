@@ -17,10 +17,7 @@ from pathlib import Path
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.utils.markdown.mermaid_renderer import (
-    main as render_main,
-    check_node_dependencies,
-)
+from src.utils.markdown.mermaid_renderer import main as render_main
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,11 +36,6 @@ def main():
     
     if args.verbose:
         logging.getLogger().setLevel(logging.DEBUG)
-    
-    # Check dependencies
-    if not check_node_dependencies():
-        logger.error("Missing Node.js dependencies. Install with: npm install -g @mermaid-js/mermaid-cli")
-        return 1
     
     # Run the mermaid renderer
     return render_main()
