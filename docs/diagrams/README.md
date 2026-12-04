@@ -24,9 +24,11 @@ export PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 Both diagram and paper rendering use `node_modules/.bin/mmdc` from this checkout.
 Set `CEREBRUM_MMDC` to an absolute executable path to use an explicitly provisioned
 Mermaid CLI. A missing executable produces setup instructions during rendering.
-The shared renderer retains HTML label formatting for the diagrams maintained in
-this repository. For a standalone render, run the following command from the
-repository root.
+The shared renderer uses Mermaid’s strict security level. The architecture and
+data-flow diagrams retain their rendered labels under this setting. Some inline
+HTML breaks in the data-flow source disappear in the static image. Use Mermaid’s
+native label syntax for new line breaks and verify them in the exported image.
+For a standalone render, run the following command from the repository root.
 
 ```bash
 ./node_modules/.bin/mmdc -i diagram.mmd -o diagram.png -b transparent --size 2400 -c config.json -s 2.5
