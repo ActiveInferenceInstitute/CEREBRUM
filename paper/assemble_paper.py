@@ -4,6 +4,12 @@ import re
 import logging
 import subprocess
 import tempfile
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.utils.markdown.mermaid_renderer import resolve_mermaid_cli
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -21,7 +27,6 @@ OUTPUT_MD_FILENAME = "assembled_paper.md"
 OUTPUT_HTML_FILENAME = "assembled_paper.html"
 OUTPUT_PDF_FILENAME = "assembled_paper.pdf"
 PANDOC_CMD = "pandoc"
-MERMAID_CMD = "mmdc" # Command for Mermaid CLI
 
 # --- Helper Functions ---
 
@@ -156,6 +161,12 @@ def render_mermaid_figures():
         logging.warning(f"No figure Markdown files (e.g., 'Figure_*.md') found in {FIGURES_DIR}. Skipping Mermaid rendering.")
         return True # Nothing to render is considered success in this context
 
+    try:
+        executable = resolve_mermaid_cli()
+    except FileNotFoundError as error:
+        logging.error("%s", error)
+        return False
+
     logging.info(f"Found {len(figure_md_files)} figure definition files. Attempting to render PNGs.")
     all_successful = True
 
@@ -207,7 +218,7 @@ def render_mermaid_figures():
                 
                 # Construct mmdc command with absolute paths
                 mmdc_command = [
-                    MERMAID_CMD,
+                    str(executable),
                     "-i", os.path.abspath(tmp_mmd_path),
                     "-o", os.path.abspath(output_png_path),
                     "-b", "transparent",  # Use transparent background
@@ -243,10 +254,7 @@ def render_mermaid_figures():
                         logging.warning(f"Could not remove temporary file {tmp_mmd_path}: {e_rem}")
 
         except FileNotFoundError as e:
-            if "mmdc" in str(e):
-                logging.error(f"Mermaid CLI command '{MERMAID_CMD}' not found. Please ensure it's installed (e.g., 'npm install -g @mermaid-js/mermaid-cli') and in your PATH.")
-            else:
-                logging.error(f"File not found error: {e}")
+            logging.error("Mermaid input or executable is missing: %s", e)
             all_successful = False
             break
         except Exception as e:

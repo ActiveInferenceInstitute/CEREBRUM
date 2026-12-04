@@ -12,12 +12,24 @@ This directory contains Mermaid diagram source files and related assets for CERE
 
 ## Usage
 
-Diagrams are rendered with `@mermaid-js/mermaid-cli`, pinned to `12.x` in the
-repository-root `package.json` (`npm install` there first). The producers call
-`mmdc` like this (`src/utils/markdown/mermaid_renderer.py`):
+Install Node.js 24 and a sandboxed Chrome or Chromium browser. From the repository
+root, install the exact dependency set and point Puppeteer at the installed browser.
+Use the browser path on your system.
 
 ```bash
-mmdc -i diagram.mmd -o diagram.png -b transparent --size 2400 -c config.json -s 2.5
+npm ci --ignore-scripts
+export PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+```
+
+Both diagram and paper rendering use `node_modules/.bin/mmdc` from this checkout.
+Set `CEREBRUM_MMDC` to an absolute executable path to use an explicitly provisioned
+Mermaid CLI. A missing executable produces setup instructions during rendering.
+The shared renderer retains HTML label formatting for the diagrams maintained in
+this repository. For a standalone render, run the following command from the
+repository root.
+
+```bash
+./node_modules/.bin/mmdc -i diagram.mmd -o diagram.png -b transparent --size 2400 -c config.json -s 2.5
 ```
 
 `paper/assemble_paper.py` renders paper figures with `--size 1200` instead.
