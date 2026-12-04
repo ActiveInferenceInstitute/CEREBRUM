@@ -189,3 +189,6 @@ tests/pytest_run.log
 
 # Local gate artifacts (timings, JUnit, coverage, pinned GNN checkout)
 .gate/
+
+# Project-local Mermaid toolchain
+node_modules/

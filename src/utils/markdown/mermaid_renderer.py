@@ -30,44 +30,43 @@ def extract_mermaid_code(file_path):
         return mermaid_match.group(1)
     return None
 
-def check_node_dependencies():
-    """Check Node.js dependencies are available globally."""
-    print("Checking Node.js dependencies...")
-    
-    # Check for Node.js
+MERMAID_CLI = Path(__file__).resolve().parents[3] / "node_modules" / ".bin" / "mmdc"
+
+
+def resolve_mermaid_cli() -> Path:
+    """Use the project installation or an explicitly configured executable."""
+    configured = os.environ.get("CEREBRUM_MMDC")
+    executable = Path(configured).expanduser() if configured else MERMAID_CLI
+    if (
+        not executable.is_absolute()
+        or not executable.is_file()
+        or not os.access(executable, os.X_OK)
+    ):
+        raise FileNotFoundError(
+            f"Mermaid CLI is unavailable at {executable}. Run `npm ci --ignore-scripts` "
+            "from the repository root or set CEREBRUM_MMDC to an absolute executable path."
+        )
+    return executable
+
+
+def check_node_dependencies() -> bool:
+    """Report a missing Mermaid CLI without changing the installation."""
     try:
-        subprocess.run(['node', '--version'], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        print("Node.js is installed.")
-    except (subprocess.SubprocessError, FileNotFoundError):
-        print("Error: Node.js is not installed. Please install Node.js to continue.")
-        sys.exit(1)
-    
-    # Check for globally installed puppeteer
-    try:
-        result = subprocess.run(['npm', 'list', '-g', 'puppeteer'], 
-                         check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        if 'puppeteer' in result.stdout.decode():
-            print("Puppeteer is installed globally.")
-            return True
-        else:
-            print("Warning: Puppeteer is not installed globally.")
-            try:
-                print("Trying to install puppeteer globally...")
-                subprocess.run(['npm', 'install', '-g', 'puppeteer'], 
-                               check=True, stdout=subprocess.PIPE)
-                print("Puppeteer installed successfully.")
-                return True
-            except subprocess.CalledProcessError as e:
-                print(f"Error installing puppeteer: {e}")
-                if e.stderr:
-                    print(f"Error details: {e.stderr.decode()}")
-                return False
-    except subprocess.CalledProcessError as e:
-        print(f"Error checking for puppeteer: {e}")
+        resolve_mermaid_cli()
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
         return False
+    return True
+
 
 def render_mermaid_with_mmdc(mermaid_code, output_path):
-    """Render mermaid diagram using mmdc command from mermaid-cli."""
+    """Render a Mermaid diagram with the selected local executable."""
+    try:
+        executable = resolve_mermaid_cli()
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
+        return False
+
     # Create a temporary file for the mermaid code
     with tempfile.NamedTemporaryFile(mode='w', suffix='.mmd', delete=False) as temp_file:
         temp_file.write(mermaid_code)
@@ -103,17 +102,24 @@ def render_mermaid_with_mmdc(mermaid_code, output_path):
             config_file.write(config_json)
             config_path = config_file.name
         
-        process = subprocess.run(['npx', 'mmdc', 
-                       '-i', temp_file_path, 
-                       '-o', str(output_path), 
-                       '-b', 'transparent',
-                       '--size', '2400',  # Longest rendered side in CSS px
-                       '-c', config_path,
-                       '-s', '2.5'    # Puppeteer scale factor for better resolution
-                      ], 
-                       check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        
+        subprocess.run(
+            [
+                str(executable),
+                "-i", temp_file_path,
+                "-o", str(output_path),
+                "-b", "transparent",
+                "--size", "2400",
+                "-c", config_path,
+                "-s", "2.5",
+            ],
+            check=True,
+            capture_output=True,
+        )
+
         return output_path.exists()
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
+        return False
     except subprocess.CalledProcessError as e:
         print(f"Error rendering diagram: {e}")
         if e.stdout:
@@ -476,6 +482,7 @@ def main():
     
     # Process each figure file and collect paths
     figure_paths = {}
+    failed = 0
     for figure_path in figure_files:
         figure_num = FIGURE_PATTERN.match(figure_path.name).group(1)
         print(f"Processing {figure_path.name}")
@@ -488,18 +495,22 @@ def main():
         
         # Render diagram
         output_path = OUTPUT_DIR / f"Figure_{figure_num}.png"
-        render_mermaid_with_mmdc(mermaid_code, output_path)
-        figure_paths[figure_num] = output_path
+        if render_mermaid_with_mmdc(mermaid_code, output_path):
+            figure_paths[figure_num] = output_path
+        else:
+            failed += 1
     
     # Update CEREBRUM_main_text.md with image references
     update_cerebrum_md(CEREBRUM_MD, figure_paths)
     
     print("\nRendering summary:")
     print(f"- Successfully rendered: {len(figure_paths)} figures")
-    print(f"- Failed to render: {len(figure_files) - len(figure_paths)} figures")
+    print(f"- Failed to render: {failed} figures")
     print(f"- Output directory: {OUTPUT_DIR}")
     
     print("\nPerforming final verification...")
+    if failed:
+        return 1
     print("\nRendering completed successfully!")
     return 0
 

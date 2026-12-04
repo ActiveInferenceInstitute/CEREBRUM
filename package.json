@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "description": "Render Mermaid diagrams",
   "dependencies": {
-    "@mermaid-js/mermaid-cli": "^12.2.0"
+    "@mermaid-js/mermaid-cli": "12.2.0"
   }
 }
