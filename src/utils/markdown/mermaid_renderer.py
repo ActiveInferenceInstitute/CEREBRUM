@@ -93,7 +93,7 @@ def render_mermaid_with_mmdc(mermaid_code, output_path):
                 "tertiaryColor": "#E6F3FF"
             },
             "dompurifyConfig": {"USE_PROFILES": {"svg": True}},
-            "securityLevel": "loose",
+            "securityLevel": "strict",
             "startOnLoad": True,
             "logLevel": "fatal"
         })
