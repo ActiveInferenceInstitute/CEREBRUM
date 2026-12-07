@@ -456,7 +456,7 @@ class ComponentTester:
             import psutil
             process = psutil.Process()
             return process.memory_info().rss / (1024 * 1024)
-        except:
+        except Exception:
             return 0.0
     
     def run_all_component_tests(self) -> List[TestResult]:
@@ -617,7 +617,7 @@ class IntegrationTester:
             import psutil
             process = psutil.Process()
             return process.memory_info().rss / (1024 * 1024)
-        except:
+        except Exception:
             return 0.0
 
 
@@ -711,7 +711,7 @@ class PerformanceBenchmarker:
             import psutil
             process = psutil.Process()
             return process.memory_info().rss / (1024 * 1024)
-        except:
+        except Exception:
             return 0.0
 
 

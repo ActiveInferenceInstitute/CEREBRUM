@@ -548,7 +548,7 @@ def create_linear_regression_animation(X, y, model, output_path,
             try:
                 intercept = ensure_scalar(model.intercept_ if hasattr(model, 'intercept_') else 0)
                 slope = ensure_scalar(model.coef_[0] if hasattr(model, 'coef_') else 0)
-            except:
+            except (AttributeError, IndexError, TypeError, ValueError):
                 # Fallback to estimating from data
                 predictions = model.predict(X_anim)
                 slope = np.polyfit(X_anim.flatten(), predictions.flatten(), 1)[0]
