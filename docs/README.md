@@ -55,7 +55,7 @@ Each subdirectory has its own index; start there for the full listings.
 - **[../.github/GNN.md](../.github/GNN.md)**: the GNN conformance job
   (`gnn conformance (pinned)`) and the pin it reads,
   [`../.github/gnn-pin.json`](../.github/gnn-pin.json) (`gnn-importer-pin/v1`,
-  upstream `v5.4.1`, revision `1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91`).
+  upstream `v6.0.0`, revision `574a43ed25670d52e1e6c0a8418ab25cb2f47041`).
 - **[../models/README.md](../models/README.md)**: the specification itself, its
   loader (`src/core/gnn.py`), and the drift guard.
 

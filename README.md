@@ -184,8 +184,8 @@ Notation (GNN) at
 hidden-state factor, one identity-likelihood modality, three controls, the
 runtime `A[state, observation]` and `B[previous_state, action, next_state]`
 storage orders, and the eight-case precision-focus contract), the loader in
-`src/core/gnn.py`, and the pinned upstream revision (GNN v5.4.1, commit
-`1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91`, also in
+`src/core/gnn.py`, and the pinned upstream revision (GNN v6.0.0, commit
+`574a43ed25670d52e1e6c0a8418ab25cb2f47041`, also in
 [`.github/gnn-pin.json`](.github/gnn-pin.json)). `tests/core/test_gnn_spec.py`
 checks the specification against the parameters and case configurations the
 framework uses. `./run.sh gnn` runs the shared `gnn.importers` reader against
@@ -193,9 +193,9 @@ the pin and pointer, then the pinned parser; the [GNN pointer](.github/GNN.md)
 records that adopted reader.
 
 For new model work, start from the upstream [framework integration
-guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91/docs/gnn/integration/framework_integration_guide.md)
+guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/574a43ed25670d52e1e6c0a8418ab25cb2f47041/docs/gnn/integration/framework_integration_guide.md)
 and the [downstream adoption
-guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91/docs/gnn/integration/downstream_adoption.md).
+guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/574a43ed25670d52e1e6c0a8418ab25cb2f47041/docs/gnn/integration/downstream_adoption.md).
 
 Related Active Inference Institute repositories that already declare models this
 way:
