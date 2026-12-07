@@ -80,6 +80,15 @@ class TestModelRegistry:
         registry.register_model(m2, model_id="dup")
         assert registry.get_model("dup") is m2
 
+    def test_in_memory_get_does_not_rewrite_registry(self, registry, model):
+        registry.register_model(model, model_id="cached")
+        before = registry.metadata_file.read_bytes()
+        first_access = registry._metadata["cached"].last_accessed
+        assert registry.get_model("cached") is model
+        assert registry.get_model("cached") is model
+        assert registry.metadata_file.read_bytes() == before
+        assert registry._metadata["cached"].last_accessed >= first_access
+
     def test_get_nonexistent(self, registry):
         assert registry.get_model("ghost") is None
 

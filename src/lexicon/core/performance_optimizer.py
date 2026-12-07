@@ -254,7 +254,7 @@ class LRUCache:
         """Estimate object size in bytes."""
         try:
             return len(pickle.dumps(obj))
-        except:
+        except (pickle.PicklingError, TypeError, AttributeError, RecursionError):
             # Fallback estimation
             if isinstance(obj, str):
                 return len(obj.encode('utf-8'))

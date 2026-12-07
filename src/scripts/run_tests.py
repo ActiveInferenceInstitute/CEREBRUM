@@ -85,17 +85,17 @@ def run_tests(args):
     coverage_html_dir = str(Path(output_dir) / f"{report_prefix}_coverage_html")
     
     # Build pytest command
-    cmd = ["python3", "-m", "pytest"]
+    cmd = [sys.executable, "-m", "pytest"]
     
     # Add markers for test types
     if args.unit_only:
-        cmd.append("-m unit")
+        cmd.extend(["-m", "unit"])
     elif args.integration_only:
-        cmd.append("-m integration")
+        cmd.extend(["-m", "integration"])
     
     # Add module filter if specified
     if args.module:
-        cmd.append(f"-m {args.module}")
+        cmd.extend(["-m", args.module])
     
     # Add output reports
     cmd.append(f"--junitxml={junit_report}")
@@ -120,8 +120,7 @@ def run_tests(args):
         log_file.write("-" * 80 + "\n\n")
         
         result = subprocess.run(
-            " ".join(cmd), 
-            shell=True, 
+            cmd,
             check=False,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

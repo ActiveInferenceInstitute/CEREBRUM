@@ -153,11 +153,14 @@ class ModelRegistry:
         """
         # Check in-memory first
         if model_id in self._models:
+            # Record the access in memory only: a read must not rewrite the
+            # registry file. The timestamp is persisted with the next write
+            # (register, update_model_metrics, remove_model).
             self._metadata[model_id].last_accessed = datetime.now()
-            self._save_registry()
             return self._models[model_id]
         
-        # Load from disk if needed
+        # Load from disk if needed. Model files are unpickled, which can run
+        # arbitrary code: only point a registry at a directory you trust.
         if load_if_needed and model_id in self._metadata:
             metadata = self._metadata[model_id]
             if metadata.file_path and os.path.exists(metadata.file_path):
