@@ -210,7 +210,10 @@ An enum of the eight standard linguistic cases:
 Manages model instances:
 
 - Registers models with initial case assignments (`register_model(model, tags=...)`)
-- Persists models to `output/model_registry/`
+- Persists models to `output/model_registry/` as pickle files. Loading admits only
+  CEREBRUM (`src.*`) and scikit-learn classes plus numpy arrays, so a crafted
+  file cannot run code; pass `ModelRegistry(..., trust_model_files=True)` to load
+  other objects from files you created yourself
 - Provides model lookup (`get_global_registry().get_model(name)`)
 
 ### 4. Transformation Functions (`src.transformations`)
