@@ -20,6 +20,62 @@ from ..models.base import Model, Case
 # Setup logging
 logger = logging.getLogger(__name__)
 
+# Globals a persisted model may reference. Classes are admitted from the
+# project and from scikit-learn (models wrap fitted estimators); callables are
+# admitted only by exact name. Anything else, such as ``os.system`` or
+# ``builtins.eval`` in a crafted file, is refused before it can run.
+_ALLOWED_CLASS_MODULE_PREFIXES = ("src.", "sklearn.")
+_ALLOWED_GLOBALS = frozenset({
+    ("numpy", "dtype"),
+    ("numpy", "ndarray"),
+    ("numpy._core.multiarray", "_reconstruct"),
+    ("numpy._core.multiarray", "scalar"),
+    ("numpy.core.multiarray", "_reconstruct"),
+    ("numpy.core.multiarray", "scalar"),
+    ("copyreg", "_reconstructor"),
+    ("builtins", "object"),
+    ("builtins", "set"),
+    ("builtins", "frozenset"),
+    ("builtins", "complex"),
+    ("builtins", "slice"),
+    ("builtins", "range"),
+    ("builtins", "bytearray"),
+    ("collections", "OrderedDict"),
+    ("collections", "defaultdict"),
+    ("collections", "deque"),
+    ("datetime", "datetime"),
+    ("datetime", "date"),
+    ("datetime", "timedelta"),
+})
+
+
+class UnsafeModelFileError(pickle.UnpicklingError):
+    """A persisted model references a global outside the registry allowlist."""
+
+
+class _ModelUnpickler(pickle.Unpickler):
+    """Unpickler that resolves only allowlisted globals."""
+
+    def find_class(self, module: str, name: str) -> Any:
+        if (module, name) in _ALLOWED_GLOBALS:
+            return super().find_class(module, name)
+        if module.startswith(_ALLOWED_CLASS_MODULE_PREFIXES):
+            obj = super().find_class(module, name)
+            if isinstance(obj, type):
+                return obj
+        raise UnsafeModelFileError(
+            f"model file references {module}.{name}, which the registry does not load; "
+            "use ModelRegistry(..., trust_model_files=True) only for files you created"
+        )
+
+
+def load_model_file(path: str, trusted: bool = False) -> Any:
+    """Load a persisted model, refusing globals outside the allowlist unless trusted."""
+    with open(path, 'rb') as f:
+        if trusted:
+            return pickle.load(f)
+        return _ModelUnpickler(f).load()
+
 @dataclass
 class ModelMetadata:
     """Metadata for registered models."""
@@ -55,12 +111,16 @@ class ModelMetadata:
 class ModelRegistry:
     """Registry for managing CEREBRUM model instances."""
     
-    def __init__(self, registry_path: Optional[str] = None):
+    def __init__(self, registry_path: Optional[str] = None, trust_model_files: bool = False):
         """Initialize the model registry.
         
         Args:
             registry_path: Directory to store registry data and models
+            trust_model_files: Load model files with unrestricted pickle. Only
+                for directories whose files you created; by default loading
+                admits project and scikit-learn classes plus numpy arrays.
         """
+        self.trust_model_files = trust_model_files
         self.registry_path = Path(registry_path or "output/model_registry")
         self.registry_path.mkdir(parents=True, exist_ok=True)
         
@@ -159,14 +219,13 @@ class ModelRegistry:
             self._metadata[model_id].last_accessed = datetime.now()
             return self._models[model_id]
         
-        # Load from disk if needed. Model files are unpickled, which can run
-        # arbitrary code: only point a registry at a directory you trust.
+        # Load from disk if needed, through the allowlisting unpickler unless
+        # this registry was told to trust its model files.
         if load_if_needed and model_id in self._metadata:
             metadata = self._metadata[model_id]
             if metadata.file_path and os.path.exists(metadata.file_path):
                 try:
-                    with open(metadata.file_path, 'rb') as f:
-                        model = pickle.load(f)
+                    model = load_model_file(metadata.file_path, trusted=self.trust_model_files)
                     
                     self._models[model_id] = model
                     metadata.last_accessed = datetime.now()
