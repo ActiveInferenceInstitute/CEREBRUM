@@ -11,7 +11,9 @@ updates:
 
     cooldown:
       default-days: 7
-  - package-ecosystem: "pip"
+  # The uv ecosystem updates pyproject.toml and uv.lock together; "pip" bumped
+  # floors without the lock, which fails `uv sync --locked` (PR #46).
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
