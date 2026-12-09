@@ -6,6 +6,8 @@ Comprehensive tests for ModelMetadata, ModelRegistry lifecycle
 """
 
 import json
+from pathlib import Path
+
 import pytest
 
 from src.core.model import Model, Case
@@ -164,3 +166,65 @@ class TestModelRegistry:
         # Create new instance pointing to same path
         reg2 = ModelRegistry(registry_path=path)
         assert "keep" in reg2._metadata
+
+
+# ── Restricted loading of persisted model files ───────────────────
+
+class _RunsShellOnLoad:
+    """Pickles to ``os.system(<cmd>)``: the classic unpickling payload."""
+
+    def __init__(self, marker):
+        self.marker = marker
+
+    def __reduce__(self):
+        import os
+        return (os.system, (f"touch {self.marker}",))
+
+
+class TestRestrictedModelLoading:
+    def test_payload_file_is_refused_and_not_executed(self, tmp_path):
+        import pickle
+        from src.core.model_registry import UnsafeModelFileError, load_model_file
+
+        marker = tmp_path / "pwned"
+        evil = tmp_path / "evil.pkl"
+        evil.write_bytes(pickle.dumps(_RunsShellOnLoad(marker)))
+        with pytest.raises(UnsafeModelFileError, match="posix.system|os.system|nt.system"):
+            load_model_file(str(evil))
+        assert not marker.exists()
+
+    def test_registry_returns_none_for_a_swapped_model_file(self, tmp_path):
+        import pickle
+
+        marker = tmp_path / "pwned"
+        reg = ModelRegistry(registry_path=str(tmp_path / "reg"))
+        reg.register_model(Model(name="Victim"), model_id="victim")
+        Path(reg._metadata["victim"].file_path).write_bytes(pickle.dumps(_RunsShellOnLoad(marker)))
+        del reg._models["victim"]
+        assert reg.get_model("victim") is None
+        assert not marker.exists()
+
+    def test_fitted_sklearn_backed_model_round_trips(self, tmp_path):
+        import numpy as np
+        from src.models.linear_regression import LinearRegressionModel
+
+        reg = ModelRegistry(registry_path=str(tmp_path / "reg"))
+        model = LinearRegressionModel(model_id="lr", case=Case.NOMINATIVE)
+        X = np.arange(20.0).reshape(10, 2)
+        model.fit(X, X @ np.array([1.0, 2.0]))
+        reg.register_model(model, model_id="lr")
+        del reg._models["lr"]
+        loaded = reg.get_model("lr")
+        assert isinstance(loaded, LinearRegressionModel)
+        np.testing.assert_allclose(loaded.predict(X), model.predict(X))
+
+    def test_only_a_trusting_registry_loads_globals_outside_the_allowlist(self, tmp_path):
+        import pickle
+        from pathlib import PurePosixPath
+
+        for trusted, expected in ((False, None), (True, PurePosixPath("kept"))):
+            reg = ModelRegistry(registry_path=str(tmp_path / f"reg{trusted}"), trust_model_files=trusted)
+            reg.register_model(Model(name="Kept"), model_id="kept")
+            Path(reg._metadata["kept"].file_path).write_bytes(pickle.dumps(PurePosixPath("kept")))
+            del reg._models["kept"]
+            assert reg.get_model("kept") == expected
