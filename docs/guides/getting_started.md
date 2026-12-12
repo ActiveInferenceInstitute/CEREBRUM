@@ -11,6 +11,7 @@ This guide helps new developers get started with the CEREBRUM framework. It cove
 - [Your First CEREBRUM Model](#your-first-cerebrum-model)
   - [Python Example](#python-example)
   - [Using the Model](#using-the-model)
+  - [Saving state across sessions](#saving-state-across-sessions)
 - [Key Components](#key-components)
 - [Development Workflow](#development-workflow)
 - [Contributing to CEREBRUM](#contributing-to-cerebrum)
@@ -137,10 +138,18 @@ class TemperatureModel(Model):
 
 ### Using the Model
 
+Run the class definition above and the example below in one interpreter.
+Use a fresh working directory with CEREBRUM installed. The tutorial defines
+`TemperatureModel` in
+`__main__`. The registry can return that live object during this session.
+The default loader refuses the script-defined class in a new process, even
+if an earlier example wrote a pickle for it.
+
 ```python
 # Create and register the model
 model = TemperatureModel('home_thermostat')
-register_model(model, tags=["demo"])  # Persists to output/model_registry/
+register_model(model, tags=["demo"], persist=False)
+assert get_global_registry().get_model("home_thermostat") is model
 
 # A model starts in the nominative case (active predictor)
 print(f"Initial case: {model.case}")          # Case.NOMINATIVE
@@ -179,6 +188,39 @@ System status: heating
 Efficiency: 80.0%
 ```
 
+### Saving state across sessions
+
+Continue in the first interpreter after the update. Save the current case and
+a copy of the temperature parameters in the built-in `Model` class. This
+snapshot stores state only. The prediction and update methods belong to the
+tutorial subclass.
+
+```python
+snapshot = Model(name="thermostat_snapshot", parameters=model.parameters.copy())
+snapshot.case = model.case
+register_model(snapshot)
+```
+
+Exit Python. Start a fresh interpreter in the **same working directory**
+with the same environment. Run only this block. The default registry reads
+`output/model_registry/registry.json` and loads the snapshot from
+`output/model_registry/models/thermostat_snapshot.pkl`.
+
+```python
+from src import Case, Model, get_global_registry
+
+registry = get_global_registry()
+restored = registry.get_model("thermostat_snapshot")
+assert isinstance(restored, Model)
+assert restored.case == Case.GENITIVE
+print(restored.parameters["current_temp"], restored.parameters["target_temp"])
+```
+
+The output is `68.0 72.0`. Looking up `home_thermostat` in this process would
+return `None` because it was registered only in memory. To run predictions again, define
+`TemperatureModel` in the new session and initialize its parameters from
+`restored.parameters`. Only load model files you created and control.
+
 ## Key Components
 
 When working with CEREBRUM, keep these key components in mind:
@@ -210,10 +252,11 @@ An enum of the eight standard linguistic cases:
 Manages model instances:
 
 - Registers models with initial case assignments (`register_model(model, tags=...)`)
-- Persists models to `output/model_registry/` as pickle files. Loading admits only
-  CEREBRUM (`src.*`) and scikit-learn classes plus numpy arrays, so a crafted
-  file cannot run code; pass `ModelRegistry(..., trust_model_files=True)` to load
-  other objects from files you created yourself
+- Writes registry metadata on registration. By default it also saves a pickle
+  of the model at registration time. Use `persist=False` to skip that file.
+- Checks memory first. For a disk lookup, the [default loader](../../src/core/model_registry.py)
+  restricts the classes and other globals it resolves. A metadata entry alone
+  does not guarantee that `get_model()` can return the model.
 - Provides model lookup (`get_global_registry().get_model(name)`)
 
 ### 4. Transformation Functions (`src.transformations`)
@@ -229,7 +272,7 @@ A typical development workflow with CEREBRUM includes:
 
 1. **Define your model**: Create a subclass of `Model` with a `parameters` dict
 2. **Implement case-specific behaviors**: Branch on `self.case` inside `predict()` / `update()`
-3. **Register with ModelRegistry**: `register_model(model, tags=[...])`
+3. **Register a session-local model**: `register_model(model, tags=["demo"], persist=False)`
 4. **Transform cases as needed**: `transform_case(model, Case.ACCUSATIVE)`
 5. **Connect models together**: Use `model.connect(other)` to link models
 
@@ -323,6 +366,6 @@ After building your first model, explore these advanced topics:
 
 ### Getting Help
 
-- Check the [GitHub Issues](https://github.com/ActiveInferenceInstitute/CEREBRUM/issues) for known problems
-- Join the [community discussion forum](https://github.com/ActiveInferenceInstitute/CEREBRUM/discussions)
+- Search or report problems in [GitHub Issues](https://github.com/ActiveInferenceInstitute/CEREBRUM/issues).
+- Read past conversations in the [discussion archive](../discussions/README.md).
 - Review the detailed documentation in the `docs/` directory
