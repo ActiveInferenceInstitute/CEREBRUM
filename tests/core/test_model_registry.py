@@ -7,7 +7,9 @@ Tests the centralized model management system for CEREBRUM.
 import pytest
 import os
 import tempfile
+import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from datetime import datetime
@@ -229,3 +231,31 @@ class TestGlobalRegistry:
         registry1 = get_global_registry()
         registry2 = get_global_registry()
         assert registry1 is registry2
+
+
+def test_getting_started_registry_across_processes(tmp_path):
+    """Run the guide in a fresh directory, then reload only its own snapshot."""
+    root = Path(__file__).resolve().parents[2]
+    guide = (root / "docs/guides/getting_started.md").read_text(encoding="utf-8")
+    tutorial = guide.split("## Your First CEREBRUM Model", 1)[1].split("## Key Components", 1)[0]
+    define, use, save, load = re.findall(r"```python\n(.*?)\n```", tutorial, re.DOTALL)
+
+    def run(code):
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=tmp_path,
+            env={**os.environ, "PYTHONPATH": str(root)},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert result.returncode == 0, result.stderr
+        return result.stdout.strip()
+
+    output = run("\n".join([define, use, save]))
+    assert "Efficiency: 80.0%" in output
+    models = tmp_path / "output/model_registry/models"
+    assert not (models / "home_thermostat.pkl").exists()
+    assert (models / "thermostat_snapshot.pkl").is_file()
+    fresh_session = load + '\nassert registry.get_model("home_thermostat") is None'
+    assert run(fresh_session) == "68.0 72.0"
