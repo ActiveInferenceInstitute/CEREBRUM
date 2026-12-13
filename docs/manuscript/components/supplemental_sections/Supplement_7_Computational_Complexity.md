@@ -12,11 +12,12 @@ To formalize our analysis, we adapt the traditional POMDP framework to an Active
 - $T: S \times A \times S \rightarrow [0,1]$ is the transition function, where $T(s'|s,a)$ represents the probability of transitioning to state $s'$ from state $s$ given action $a$
 - $\Omega$ is a finite set of observations $o$
 - $O: S \times A \times \Omega \rightarrow [0,1]$ is the observation function
-- $F$ is the variational free energy, defined as $F = D_{KL}[q(s|T(m))||p(s|m)] - \mathbb{E}_{p}[\log p(o|s,T(m))]$
+- $F_c$ is the variational free energy for the observed data, as in Supplement 1.
 
-Unlike traditional POMDP formulations that incorporate reward functions, our Active Inference framework operates directly on probability distributions, using surprise minimization bounded by:
-1. Variational Free Energy $(F)$ for perception and state estimation
-2. Expected Free Energy $(\mathbb{E}[\Delta F])$ for action selection and planning
+Separate the two computational tasks.
+
+1. Evaluate $F_c=D_{\rm KL}(q_c\parallel p_c(s))-\mathbb E_{q_c}[\log p_c(o\mid s)]$ for state estimation.
+2. Evaluate predictive $G(\pi)$ for action selection using an outcome preference law and a forecast (Supplement 1). An expected decrease in current $F_c$ measures a different quantity.
 
 Within this framework, we analyze how different case assignments affect computational resource requirements based on:
 1. State space complexity
@@ -35,7 +36,7 @@ The nominative case, as the agent-role assignment, bears the highest computation
 **State Space Considerations:**
 - Maintains full internal state representation $s$
 - Requires access to complete model parameters $\theta$
-- Active inference complexity scales with $O(|S|^2 \times |A|)$ for full policy computation via expected free energy minimization
+- Filtering a dense state distribution costs $O(|S|^2)$ per action. Scoring its predicted observations costs $O(|S||\Omega|)$ for a dense channel. The table assumes $|\Omega|=O(|S|)$, one-step policies and a streamed evaluation with model arrays excluded from working memory.
 
 **Resource Scaling Properties:**
 - Computational demand increases quadratically with state space size $|S|$
@@ -208,7 +209,7 @@ Where:
 
 ## 7.5 Precision-Weighted Resource Allocation in Active Inference
 
-Within the active inference formulation, CEREBRUM optimizes computational resource allocation through precision-weighting mechanisms $\beta(c,m)$ that dynamically adjust resource distribution based on expected information gain. This approach leads to several important observations regarding case-based resource scaling:
+An optional scheduling heuristic uses $\beta(c,m)$ from Supplement 1 to prioritize computational resources. These case weights alone do not measure expected information gain. Possible scheduling policies include the following.
 
 1. **Precision-Driven Priority Shifting**: Resources are allocated preferentially to high-precision components of the generative model, with precision distributions varying by case assignment:
    - [NOM] cases receive maximum precision for likelihood mapping $p(o|s,\theta)$
@@ -216,7 +217,7 @@ Within the active inference formulation, CEREBRUM optimizes computational resour
    - [DAT] cases emphasize precision for input processing of observations $o$
    - [GEN] cases maximize precision for output generation
 
-2. **Free Energy Budgeting**: Overall system resources are allocated to minimize expected free energy $\mathbb{E}[\Delta F]$ across case-bearing components, leading to resource conservation where precision is lower.
+2. **Free Energy Budgeting**: Rank feasible experiments by $G(\pi)$ under an explicit resource constraint. EFE alone does not measure execution cost.
 
 3. **Hierarchical Memory Access**: Cases implement different memory access patterns with hierarchical precision weighting $\beta(c,m)$ determining depth and breadth of working memory allocation.
 
@@ -312,4 +313,4 @@ This analysis demonstrates that case declension not only provides a linguistic-i
 4. Gershman, S. J. (2019). What does the free energy principle tell us about the brain? Neurons, Behavior, Data analysis, and Theory, 2(3), 1-10.
 5. Da Costa, L., Parr, T., Sajid, N., Veselic, S., Neacsu, V., & Friston, K. (2020). Active inference on discrete state-spaces: A synthesis. Journal of Mathematical Psychology, 99, 102447.
 6. Sajid, N., Ball, P. J., Parr, T., & Friston, K. J. (2021). Active inference: demystified and compared. Neural Computation, 33(3), 674-712.
-7. Millidge, B., Seth, A., & Buckley, C. L. (2021). Predictive coding: a theoretical and experimental review. arXiv preprint arXiv:2107.12979. 
+7. Millidge, B., Seth, A., & Buckley, C. L. (2021). Predictive coding: a theoretical and experimental review. arXiv preprint arXiv:2107.12979.

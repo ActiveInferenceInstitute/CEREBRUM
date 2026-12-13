@@ -147,7 +147,7 @@ function configureInterfaces(targetCase):
 
 ## 10.3 Free Energy Calculation Algorithm
 
-The free energy calculation is central to CEREBRUM's operation. While the specific form varies by case (as detailed in Supplement 9), the general algorithm follows this structure:
+The illustrative NOM and ACC routines below evaluate the reweighted scores of Supplement 8.2.3. They are standard variational free energies only at unit weights under the normalized laws of Supplement 1.
 
 ```
 function calculateFreeEnergy(model):
@@ -172,7 +172,7 @@ function calculateNominativeFreeEnergy(model):
     complexity = calculateKLDivergence(model.s, model.prior)
     
     // Calculate accuracy term (expected log-likelihood)
-    // Note the enhanced precision α > 1
+    // Use the accuracy weight α > 1
     accuracy = model.π.likelihood * calculateExpectedLogLikelihood(model)
     
     // Free energy is complexity minus accuracy
@@ -197,70 +197,46 @@ function calculateAccusativeFreeEnergy(model):
 
 ## 10.4 Case Selection Algorithm
 
-The case selection algorithm uses active inference principles to determine the optimal case for a model given the current context.
+Evaluate each feasible case as a one-step experiment using the forecast and normalized, positive preferences of Supplement 1. Assume a nonempty menu and inverse temperature $\gamma>0$. This planning rule uses $G$ in place of the observed-data scores in the case softmax of Supplement 1.
 
 ```
-function selectOptimalCase(model, context):
-    // 1. Define possible target cases to consider
-    possibleCases = getValidTransformationTargets(model.currentCase)
-    
-    // 2. Calculate expected free energy for each possible case
-    efe = {}
-    for each targetCase in possibleCases:
-        // Create hypothetical transformed model
-        hypotheticalModel = simulateTransform(model, targetCase)
-        
-        // Calculate information gain (epistemic value)
-        infoGain = calculateInformationGain(hypotheticalModel, context)
-        
-        // Calculate goal alignment (pragmatic value)
-        goalAlignment = calculateGoalAlignment(hypotheticalModel, context)
-        
-        // Combine into expected free energy
-        efe[targetCase] = infoGain + goalAlignment
-    
-    // 3. Apply softmax to get case selection probabilities
-    probabilities = softmax(-efe, temperature)
-    
-    // 4. Select case (sampling or maximum)
-    if explorationEnabled:
-        selectedCase = sampleFromDistribution(probabilities)
-    else:
-        selectedCase = argmax(probabilities)
-    
-    return selectedCase
+function selectOptimalCase(model, context, gamma, explore):
+    preference = extractPreferences(context)
+    scores = {}
+    for case in getValidTransformationTargets(model.currentCase):
+        joint = forecastJoint(simulateTransform(model, case), context)
+        gain = calculateInformationGain(joint)
+        value = calculateGoalAlignment(joint, preference)
+        scores[case] = -value - gain
+
+    if explore:
+        return sampleFromDistribution(softmax(-gamma * scores))
+    return argmin(scores)
 ```
 
 ### 10.4.1 Information Gain Calculation
 
+The divergence is evaluated separately for each possible reading. Averaging the conditional beliefs first would recover the predictive marginal and erase the gain.
+
 ```
-function calculateInformationGain(model, context):
-    // Calculate mutual information between model state and future observations
-    // I(future observations; model state | case)
-    
-    // Estimate expected posterior after observing context
-    expectedPosterior = estimatePosterior(model, context)
-    
-    // Calculate KL from current posterior to expected posterior
-    return calculateKLDivergence(expectedPosterior, model.s)
+function calculateInformationGain(joint):
+    prior = stateMarginal(joint)
+    gain = 0
+    for y, p in outcomeMarginal(joint):
+        if p > 0:
+            posterior = joint[:, y] / p
+            gain += p * calculateKLDivergence(posterior, prior)
+    return gain
 ```
 
 ### 10.4.2 Goal Alignment Calculation
 
 ```
-function calculateGoalAlignment(model, context):
-    // Calculate how well the model in this case would achieve goals
-    
-    // Get goal-oriented preferences (could be from context or model)
-    preferences = extractPreferences(context)
-    
-    // Calculate expected log probability of preferred outcomes
-    expectedLogProb = 0
-    for each outcome in possibleOutcomes:
-        outcomeProbability = predictOutcome(model, outcome)
-        expectedLogProb += outcomeProbability * log(preferences[outcome])
-    
-    return expectedLogProb
+function calculateGoalAlignment(joint, preference):
+    value = 0
+    for y, p in outcomeMarginal(joint):
+        value += p * log(preference[y])
+    return value
 ```
 
 ## 10.5 Multiple Dispatch Mechanism
@@ -663,4 +639,4 @@ The algorithms presented in this supplement have varying computational complexit
 5. **Metaphorical Mapping**: O(N³) in the general case, where N is the number of structural elements being mapped
 6. **Diagnostic Testing**: O(T·P) where T is the number of test cases and P is the number of model parameters
 
-For practical implementations, approximation techniques described in Supplement 7 can be used to reduce these complexity bounds for large-scale models. 
+For practical implementations, approximation techniques described in Supplement 7 can be used to reduce these complexity bounds for large-scale models.
