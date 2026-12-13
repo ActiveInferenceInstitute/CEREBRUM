@@ -37,11 +37,11 @@ Case transformations in CEREBRUM can be characterized by changes in the free ene
 
 $$\Delta F[C_1 \rightarrow C_2] = F[q, C_2] - F[q, C_1]$$
 
-Successful case transformations decrease the total free energy of the system. For a composite system with multiple models in different cases, the total free energy is:
+This difference may have either sign. For a collection of models, one possible coordination score is
 
-$$F_{total} = \sum_i F[q_i, C_i] + \sum_{i,j} I[q_i, q_j | C_i, C_j]$$
+$$F_{\rm total}=\sum_i F[q_i,C_i]+\sum_{i<j} I_{Q}(S_i;S_j).$$
 
-Where $I[q_i, q_j | C_i, C_j]$ represents the mutual information between models in different cases.
+The second term penalizes pairwise dependence under a specified joint law $Q$ of the model states for the current cases. Marginal beliefs alone do not determine it. This design choice requires separate justification as a joint variational objective.
 
 ### 8.2.2 Mapping Between Active Inference and CEREBRUM
 
@@ -85,19 +85,11 @@ These specialized forms enable principled adaptation of free energy minimization
 
 #### Information Flow Patterns Across Case Transformations
 
-The following table characterizes how information flows change during case transformations:
+A transition from NOM to ACC shifts emphasis from prediction to error correction. A change from NOM or ACC to DAT gives incoming data a mediating role. INS exposes action-dependent likelihoods and GEN can score relational outputs. None of these changes determines the sign of $\Delta F$ alone. For example, with a common prior and fixed $q$ the unweighted difference reduces to
 
-| Source Case | Target Case | Information Flow Pattern | Free Energy Change |
-|-------------|-------------|--------------------------|-------------------|
-| NOM → ACC | $F_{NOM} \to F_{ACC}$ | Top-down to bottom-up | $\Delta F \propto -D_{KL}[q(o) \| p(o\|C_{ACC})]$ |
-| ACC → NOM | $F_{ACC} \to F_{NOM}$ | Bottom-up to top-down | $\Delta F \propto -D_{KL}[p(s\|C_{NOM}) \| q(s)]$ |
-| NOM → DAT | $F_{NOM} \to F_{DAT}$ | Prediction to mediation | $\Delta F \propto -I[s_1; s_2\|C_{DAT}]$ |
-| ACC → DAT | $F_{ACC} \to F_{DAT}$ | Error correction to mediation | $\Delta F \propto -E_q[\log p(s_2\|s_1,C_{DAT})]$ |
-| DAT → INS | $F_{DAT} \to F_{INS}$ | Mediation to action-oriented | $\Delta F \propto -E_q[\log p(o\|s,a,C_{INS})]$ |
-| NOM → GEN | $F_{NOM} \to F_{GEN}$ | Prediction to relation | $\Delta F \propto -\lambda_{GEN} \cdot E_q[\log p(r\|s,C_{GEN})]$ |
-| ACC → INS | $F_{ACC} \to F_{INS}$ | Error-correction to action | $\Delta F \propto -E_q[\log p(a\|s,C_{INS})]$ |
+$$\Delta F=\mathbb E_q\left[\log\frac{p(o\mid s,C_1)}{p(o\mid s,C_2)}\right].$$
 
-The proportionalities in this table are heuristic associations. To establish the direction and size of a change, evaluate the full difference in Section 8.2.1 under the specified laws.
+This comparison requires the same observation and common support. Changes to $q$ or the prior also affect the complexity difference.
 
 #### Multi-Scale Free Energy Minimization
 
@@ -109,8 +101,8 @@ One can propose objectives at three scales.
 2. **Transformation Scale**: Case transformations are selected to minimize expected free energy
    $$G(\pi_{C_1 \rightarrow C_2}) \to \min$$
 
-3. **System Scale**: The configuration of cases across all models minimizes total system free energy
-   $$F_{total} = \sum_i F[q_i, C_i] + \sum_{i,j} I[q_i, q_j | C_i, C_j] \to \min$$
+3. **System Scale**: One may optimize the coordination score in Section 8.2.1 across feasible configurations.
+   $$F_{\rm total}\to\min$$
 
 This multi-scale optimization aligns with the nested Markov blanket formulation in the Free Energy Principle, where each scale offers a distinct perspective on the same underlying dynamics.
 
@@ -121,27 +113,27 @@ Each case modifies this formulation by emphasizing different components:
 - **Dative Case [DAT]**: Balances complexity and accuracy for information mediation.
 - **Instrumental Case [INS]**: Emphasizes action-dependent state transitions.
 
-For case transformations, we define a transformation-specific free energy:
+For fixed observations an optional switching penalty gives
 
-$$F_{\text{trans}}[q, C_{\text{source}} \rightarrow C_{\text{target}}] = F[q, C_{\text{target}}] + D_{KL}[q_{\text{target}}(s, \pi) || q_{\text{source}}(s, \pi)]$$
+$$F_{\rm trans}=F[q_2,C_2]+\rho D_{\rm KL}(q_2\parallel q_1),\qquad \rho\geq0.$$
 
-The additional KL divergence term represents the transformation cost between source and target case parametrizations.
+Both laws must refer to the same variables. Finite cost for $\rho>0$ requires finite KL in the indicated direction. Section 8.8.3 gives the corresponding planning variant.
 
 ## 8.3 Message Passing Schemes
 
 For a model $M$ with case $C$, belief updates follow a variational message passing scheme. Assuming factorized approximate posteriors:
 
-$$q(s, \pi) = \prod_i q(s_i) \prod_j q(\pi_j)$$
+$$q(s, \lambda) = \prod_i q(s_i) \prod_j q(\lambda_j)$$
 
 The update equations for each factor take the form:
 
-$$q(s_i) \propto \exp(E_{q(\backslash s_i)}[\log p(o, s, \pi | C)])$$
+$$q(s_i) \propto \exp(E_{q(\backslash s_i)}[\log p(o, s, \lambda | C)])$$
 
-$$q(\pi_j) \propto \exp(E_{q(\backslash \pi_j)}[\log p(o, s, \pi | C)])$$
+$$q(\lambda_j) \propto \exp(E_{q(\backslash \lambda_j)}[\log p(o, s, \lambda | C)])$$
 
 where $q(\backslash x)$ denotes the approximate posterior for all variables except $x$.
 
-These updates are implemented as message passing operations, with the form of messages determined by the model's case. For example:
+These updates are implemented as message passing operations, with the form of messages determined by the model's case. Here the example messages hold precision fixed.
 
 - **Nominative [NOM]** messages emphasize prediction generation:
   $$m_{\text{NOM}}(s_i \rightarrow o) = E_{q(s_{\backslash i})}[\log p(o | s, C=\text{NOM})]$$
@@ -154,47 +146,26 @@ These updates are implemented as message passing operations, with the form of me
 
 ## 8.4 Expected Free Energy (EFE) for Case Selection
 
-Case selection in CEREBRUM follows an active inference approach, where the Expected Free Energy (EFE) of different case transformation policies is evaluated. For a policy $\pi$ that includes transforming to case $C_{\text{target}}$, the EFE is:
+Let $\pi$ specify a candidate transformation. Construct its predictive law $Q_\pi(s,y)$ before observing the next reading. In the notation of Supplement 1.5,
 
-$$G(\pi) = E_{q(o, s | \pi)}[\log q(s | \pi) - \log p(o, s | \pi)]$$
+$$
+\begin{aligned}
+G(\pi)&=-\sum_y u_\pi(y)\log P_*(y)-I_{Q_\pi}(S;Y),\\
+I_{Q_\pi}(S;Y)&=\sum_{y:u_\pi(y)>0}u_\pi(y)
+D_{\rm KL}(Q_\pi(s\mid y)\parallel r_\pi).
+\end{aligned}
+$$
 
-This can be decomposed into:
-
-$$G(\pi) = \underbrace{E_{q(s | \pi)}[D_{KL}[q(o | s, \pi) || p(o | s)]]}_{\text{Epistemic Value (Exploration)}} + \underbrace{E_{q(o, s | \pi)}[\log q(o | s, \pi) - \log p(o)]}_{\text{Pragmatic Value (Exploitation)}}$$
-
-For case transformation policies, this becomes:
-
-$$G(\pi_{C_{\text{source}} \rightarrow C_{\text{target}}}) = \underbrace{E_{q(s | C_{\text{target}})}[D_{KL}[q(o | s, C_{\text{target}}) || p(o | s)]]}_{\text{Information Gain from New Case}} + \underbrace{E_{q(o, s | C_{\text{target}})}[\log q(o | s, C_{\text{target}}) - \log p(o | C_{\text{preferred}})]}_{\text{Goal Alignment of New Case}}$$
-
-The optimal case transformation policy minimizes this expected free energy:
-
-$$\pi^* = \arg\min_\pi G(\pi)$$
-
-In practice, a softmax function converts these EFE values into a probability distribution over policies:
-
-$$p(\pi | o) \propto \exp(-\gamma \cdot G(\pi))$$
-
-where $\gamma$ is an inverse temperature parameter controlling the randomness of policy selection.
+The conditional state law follows from the same forecast as the predictive marginal $r_\pi$. A divergence between two likelihood models does not measure this gain. For a finite feasible set, choose a minimizer of $G$ or sample with weights proportional to $\exp(-\gamma G(\pi))$. Here $\gamma$ is a policy inverse temperature. Supplement 10.4 gives pseudocode.
 
 ## 8.5 Precision Dynamics
 
-Precision parameters in CEREBRUM modulate the influence of different probabilistic terms, affecting both inference within a case and case selection dynamics. For a model with case $C$, precision parameters $\pi$ are updated according to:
+Suppose likelihood block $i$ has $d_i$ conditionally independent Gaussian errors with common precision $\lambda_i>0$. Write $\varepsilon_i$ for the residual vector. With independent precision priors and the mean-field assumption of Section 8.3, the update is
 
-$$q(\pi_i) \propto p(\pi_i | C) \cdot \exp(-\frac{1}{2}\pi_i \cdot \varepsilon_i^T \varepsilon_i)$$
+$$q(\lambda_i)\propto p(\lambda_i\mid C)\lambda_i^{d_i/2}
+\exp\left(-\tfrac12\lambda_i\mathbb E_{q(s)}[\|\varepsilon_i\|^2]\right).$$
 
-where $\varepsilon_i$ represents prediction errors associated with the $i$-th component of the generative model.
-
-Case-specific precision defaults establish the characteristic behavior of each case:
-
-- **Nominative [NOM]**: Higher precision on generative parameters ($\pi_{\text{gen}} > \pi_{\text{prior}}$)
-- **Accusative [ACC]**: Higher precision on updating parameters ($\pi_{\text{update}} > \pi_{\text{gen}}$)
-- **Genitive [GEN]**: Higher precision on relational parameters ($\pi_{\text{rel}} > \pi_{\text{other}}$)
-
-During case transformations, precision parameters undergo structured remapping:
-
-$$\pi_{\text{target}} = f_{C_{\text{source}} \rightarrow C_{\text{target}}}(\pi_{\text{source}})$$
-
-This remapping function $f$ implements case-specific precision dynamics that control how attention and computational resources are allocated after transformation.
+The power of $\lambda_i$ comes from the Gaussian normalizer. It cannot be omitted when inferring precision. Cases may change the prior on precision. These observation parameters are distinct from the inverse temperature in policy selection.
 
 ## 8.6 Connections to POMDPs
 
@@ -204,9 +175,9 @@ The CEREBRUM Active Inference formulation extends the traditional POMDP framewor
 
 2. **Action Space Enrichment**: Actions include case transformations alongside traditional actions, enabling models to modify their functional roles.
 
-3. **Policy Evaluation**: Unlike standard POMDPs that maximize expected reward, CEREBRUM minimizes expected free energy, balancing exploration (information gain) and exploitation (goal achievement).
+3. **Policy Evaluation**: A planning objective can combine preference cost and information gain as in Section 8.4.
 
-4. **Belief Dynamics**: While POMDPs update beliefs using Bayes' rule, CEREBRUM implements variational belief updates that can vary based on case assignment.
+4. **Belief Dynamics**: Case-dependent variational inference can approximate exact Bayesian belief updates.
 
 The mapping between POMDP and CEREBRUM components can be formalized as:
 
@@ -214,11 +185,11 @@ The mapping between POMDP and CEREBRUM components can be formalized as:
 |-----------------|-------------------|
 | States $s$ | States $s$ + Case assignment $C$ |
 | Actions $a$ | Actions $a$ + Case transformations |
-| Transition $T(s'|s,a)$ | Case-dependent transitions $T(s'|s,a,C)$ |
+| Transition $T(s'\mid s,a)$ | Case-dependent transitions $T(s'\mid s,a,C)$ |
 | Observations $o$ | Observations with case-specific attention $o_C$ |
-| Observation model $O(o|s)$ | Case-dependent observation model $O(o|s,C)$ |
-| Reward function $R(s,a)$ | Free energy minimization $F[q,C]$ |
-| Value function $V(b)$ | Expected free energy $G(\pi)$ |
+| Observation model $O(o\mid s)$ | Case-dependent observation model $O(o\mid s,C)$ |
+| Reward function $R(s,a)$ | Outcome preferences $P_*$ in the planning objective |
+| Value function $V(b)$ | Policy score $G(\pi)$, minimized |
 
 This mapping shows how CEREBRUM specializes the POMDP framework through its case-based structure and free energy optimization approach.
 
@@ -248,7 +219,7 @@ The mapping demonstrates how CEREBRUM's formal apparatus aligns with empirical f
 
 ### 8.7.2 Computational Complexity Implications
 
-The computational complexity of active inference in CEREBRUM varies by case:
+The table illustrates individual operations under particular implementations. In particular, a linear-time NOM prediction assumes bounded transition fan-out. Supplement 7 gives the cost of dense one-step policy scoring.
 
 | Case | Time Complexity | Space Complexity | Dominant Operation |
 |------|----------------|------------------|-------------------|
@@ -282,10 +253,10 @@ CEREBRUM's case-based formulation of active inference extends traditional framew
 
 | Framework | Free Energy Formulation | Key Distinguishing Features |
 |-----------|------------------------|------------------------------|
-| **Standard Active Inference** | $F[q] = D_{KL}[q(s) \| p(s)] - E_q[\log p(o\|s)]$ | Single-model inference with fixed functional role |
-| **Hierarchical Active Inference** | $F[q] = \sum_i D_{KL}[q(s_i) \| p(s_i\|s_{i+1})] - E_q[\log p(o\|s_1)]$ | Fixed hierarchical message passing structure |
-| **Deep Active Inference** | $F[q] = D_{KL}[q(s, \theta) \| p(s, \theta)] - E_q[\log p(o\|s, \theta)]$ | Parameterizes generative model with neural networks |
-| **CEREBRUM** | $F[q, C] = D_{KL}[q(s, \pi\|C) \| p(s, \pi\|C)] - E_q[\log p(o\|s, C)]$ | Case-parameterized inference with dynamic functional roles |
+| **Standard** | $\mathbb E_q[\log q(s)-\log p(o,s)]$ | A single latent state |
+| **Hierarchical** | $\mathbb E_q[\log q(z)-\log p(o,z)]$ | $z$ stacks all latent levels |
+| **Deep** | $\mathbb E_q[\log q(z)-\log p(o,z)]$ | $z$ includes any uncertain network parameters |
+| **CEREBRUM** | $\mathbb E_q[\log q(z)-\log p(o,z\mid C)]$ | $z=(s,\lambda)$ as in Section 8.2 |
 
 The key mathematical distinction of CEREBRUM is the explicit parameterization of both the generative model and approximate posterior by the case assignment $C$, which enables dynamic reconfiguration of functional roles through case transformations.
 
@@ -303,15 +274,11 @@ The case parameter $C$ modifies both the form of the joint distribution $p(o, s 
 
 ### 8.8.3 Extensions to Expected Free Energy
 
-Standard expected free energy is formulated as:
+For a fixed pair of cases one may add a switching cost to the predictive objective in Section 8.4. With a current belief $q_1$ and a policy-dependent candidate belief $q_{2,\pi}$ on the same state space,
 
-$$G(\pi) = E_{q(o, s | \pi)}[\log q(s | \pi) - \log p(o, s | \pi)]$$
+$$J(\pi)=G(\pi)+\rho D_{\rm KL}(q_{2,\pi}\parallel q_1).$$
 
-CEREBRUM extends this to include case transformations in the policy space:
-
-$$G(\pi_{C_1 \rightarrow C_2}) = E_{q(o, s | C_2)}[\log q(s | C_2) - \log p(o, s | C_2)] + \gamma \cdot D_{KL}[q(s | C_2) \| q(s | C_1)]$$
-
-Where the additional term $\gamma \cdot D_{KL}[q(s | C_2) \| q(s | C_1)]$ represents the transformation cost weighted by precision parameter $\gamma$.
+This regularizer penalizes changes in belief. It is distinct from information gain, which averages over possible future readings. With finite KL, setting $\rho=0$ recovers the unpenalized EFE.
 
 ### 8.8.4 Mathematical Advances Over Prior Work
 
