@@ -8,6 +8,8 @@ The CEREBRUM framework adopts and adapts traditional linguistic case systems as 
 
 The formal definitions presented here complement the novel cases described in Supplement 2, providing a complete picture of the case system underpinning CEREBRUM. Each case definition includes precise mathematical formulations of free energy components, specifying how precision weighting and message passing operate in models assigned to that case.
 
+**Scope of the scores.** Case-specific weights below express design priorities. Multiplying only the log likelihood or KL term gives a surrogate loss in general (Supplement 8.2.3). A probabilistic interpretation requires normalized laws, including any precision-dependent constants. The inverse temperature for selecting cases in Supplement 1.3 is a separate parameter.
+
 ## 11.2 Nominative Case [NOM]
 
 ### 11.2.1 Semantic Role
@@ -706,4 +708,4 @@ CEREBRUM's implementation leverages these cross-linguistic insights in several k
 
 4. **Case Transitions**: Transformation rules between cases (Section 11.10.1) parallel how languages grammaticalize case shifts for different functions.
 
-By grounding its computational framework in linguistic universals about case systems, CEREBRUM achieves a balance between domain-general computing principles and human-interpretable functional roles. This cross-linguistic foundation enhances both the theoretical coherence and practical implementability of the framework. 
+By grounding its computational framework in linguistic universals about case systems, CEREBRUM achieves a balance between domain-general computing principles and human-interpretable functional roles. This cross-linguistic foundation enhances both the theoretical coherence and practical implementability of the framework.
