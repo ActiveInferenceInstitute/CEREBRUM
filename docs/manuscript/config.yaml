@@ -1,10 +1,12 @@
 {
   "paper": {
+    "cover": {"image": "figures/cover.png", "alt": "Eight linguistic cases surround a single model. The case specifies the role a model takes in a relation."},
     "title": "Case-Enabled Reasoning Engine with Bayesian Representations for Unified Modeling (CEREBRUM)"
   },
   "authors": [
     {
       "name": "Daniel Ari Friedman",
+      "affiliation": "Active Inference Institute",
       "orcid": "0000-0001-6232-9096"
     }
   ],
