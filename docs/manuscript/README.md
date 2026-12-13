@@ -1,5 +1,12 @@
 # Case-Enabled Reasoning Engine with Bayesian Representations for Unified Modeling (CEREBRUM)
 
+## Reading the cover
+
+Eight linguistic cases surround a single model. The case specifies the role a model takes in a relation.
+
+The [editable drawing](figures/cover.svg) supplies the [print image](figures/cover.png). To rebuild it from this directory, run `rsvg-convert -w 2240 -o figures/cover.png figures/cover.svg`.
+
+
 This directory contains the existing CEREBRUM paper and all twelve
 supplements. The [paper release](https://zenodo.org/records/15231156)
 remains the historical publication. The legacy

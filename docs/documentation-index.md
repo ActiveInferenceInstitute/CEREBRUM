@@ -289,7 +289,7 @@ Totals: **287 documents** in **19 sections** (`python scripts/docgen/doc_index.p
 | Document | Title | Description |
 | --- | --- | --- |
 | [`manuscript/AGENTS.md`](manuscript/AGENTS.md) | Paper Generation Context | This directory contains the tools and source files for generating the academic paper for CEREBRUM. |
-| [`manuscript/README.md`](manuscript/README.md) | Case-Enabled Reasoning Engine with Bayesian Representations for Unified Modeling (CEREBRUM) | This directory contains the existing CEREBRUM paper and all twelve |
+| [`manuscript/README.md`](manuscript/README.md) | Case-Enabled Reasoning Engine with Bayesian Representations for Unified Modeling (CEREBRUM) | Eight linguistic cases surround a single model. The case specifies the role a model takes in a relation. |
 | [`manuscript/preamble.md`](manuscript/preamble.md) | LaTeX preamble |  |
 | [`manuscript/references.md`](manuscript/references.md) | References | The archived edition is the source of this migrated manuscript [@cerebrum2025]. |
 
