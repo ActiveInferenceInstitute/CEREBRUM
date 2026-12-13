@@ -1,0 +1,37 @@
+{
+  "schema": "aii-host-skill-bundle/v1",
+  "host_repository": "ActiveInferenceInstitute/CEREBRUM",
+  "host_baseline": "e58d7395bf4a11bf5e9a6d08b115a8d380e4ba49",
+  "skills_source": {
+    "repository": "ActiveInferenceInstitute/aii-active-inference-skills",
+    "commit": "a51b4323f4aab07011948cb223203b9410a256e5"
+  },
+  "selected_ids": [
+    "aii-compare-inference",
+    "aii-validate-gnn"
+  ],
+  "selection": {
+    "repository": "ActiveInferenceInstitute/CEREBRUM",
+    "revision": "ee4a8170dc7ba4f062e3cf23979298dc9f5a5022",
+    "url": "https://github.com/ActiveInferenceInstitute/CEREBRUM/blob/ee4a8170dc7ba4f062e3cf23979298dc9f5a5022/docs/guides/getting_started.md",
+    "direct_skills": [
+      "aii-compare-inference"
+    ],
+    "prerequisite_skills": [
+      "aii-validate-gnn"
+    ],
+    "routes": [
+      {
+        "route_id": "repo-962267666",
+        "revision": "ee4a8170dc7ba4f062e3cf23979298dc9f5a5022",
+        "url": "https://github.com/ActiveInferenceInstitute/CEREBRUM/blob/ee4a8170dc7ba4f062e3cf23979298dc9f5a5022/docs/guides/getting_started.md",
+        "runtime": null,
+        "skills": [
+          "aii-compare-inference"
+        ],
+        "qualification": "reference",
+        "run_ids": []
+      }
+    ]
+  }
+}
