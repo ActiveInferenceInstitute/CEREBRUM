@@ -31,9 +31,9 @@ Traditional linguistic case systems evolved to serve human communication needs i
 
 The conjunctive case represents a model's role in synthesizing multiple predictive streams into coherent joint predictions that couldn't be achieved through simple composition of existing cases. Unlike traditional aggregation methods, the conjunctive case implements sophisticated fusion mechanisms that preserve the correlational structure across predictive streams.
 
-The mathematical formalism for a model in conjunctive case would extend the standard free energy equation as shown in Equation 15 (see Supplement 1), representing the assembly of connected models participating in the joint prediction. The key innovation is that the likelihood term explicitly depends on multiple models' predictions rather than a single model's output, enabling integration of diverse predictive streams.
+The mathematical formalism for a model in conjunctive case would extend the standard free energy equation as shown in the Conjunction of Models section of Supplement 1, representing the assembly of connected models participating in the joint prediction. The key innovation is that the likelihood term explicitly depends on multiple models' predictions rather than a single model's output, enabling integration of diverse predictive streams.
 
-In the message-passing formulation, the conjunctive case would introduce unique update rules as described in Equation 16 (see Supplement 1), with weighting factors for individual model predictions, as well as a multiplicative integration of predictions that captures interdependencies beyond simple weighted averaging. This formulation enables rich joint inference across model collectives.
+In the message-passing formulation, the conjunctive case would introduce unique update rules as described in the Conjunctive Mean Distribution section of Supplement 1, with weighting factors for individual model predictions, as well as a multiplicative integration of predictions that captures interdependencies beyond simple weighted averaging. This formulation enables rich joint inference across model collectives.
 
 ### 2.3.1 Unique Properties of the Conjunctive Case
 
@@ -60,7 +60,7 @@ The recursive case enables a model to apply its transformations to itself, creat
 
 In the recursive case, a model assumes both agent and object roles simultaneously, creating feedback loops that enable complex self-modification behaviors. This case would be particularly relevant for metalearning systems and artificial neural networks that modify their own architectures.
 
-The recursive case would introduce unique precision dynamics as formalized in Equation 17 (see Supplement 1). The key innovation is that the model appears on both sides of the transformation, creating a form of self-reference that traditional case systems don't accommodate. This enables models to introspect and modify their own parameters through self-directed transformations.
+The recursive case would introduce unique precision dynamics as formalized in the Recursive Case Formulation in Supplement 1. The key innovation is that the model appears on both sides of the transformation, creating a form of self-reference that traditional case systems don't accommodate. This enables models to introspect and modify their own parameters through self-directed transformations.
 
 ### 2.4.1 Unique Properties of the Recursive Case
 
@@ -249,4 +249,4 @@ The generative case establishes a formal framework for creative production and c
 | **Representation Requirements** | Requires both latent spaces and semantic/structural validity criteria | Differentiable representations of constraints and validity metrics | Vector latent spaces; constraint formulations; quality metrics |
 | **Biological Analogues** | Dreaming and imagination in human cognition; mental simulation | Default mode network activity; hippocampal replay with prefrontal modulation | Creative thinking; mental imagery; conceptual blending |
 | **Implementation Approaches** | GANs; variational autoencoders; diffusion models; transformer decoders | Implemented via learned samplers with optional conditioning mechanisms | Stable Diffusion; GPT; variational autoencoders; flow-based models |
-| **Failure Modes** | Mode collapse; distribution shift; constraint violations; hallucination | May generate plausible but incorrect content or get stuck in limited patterns | Text hallucination; image artifacts; repetitive outputs; semantic inconsistency | 
+| **Failure Modes** | Mode collapse; distribution shift; constraint violations; hallucination | May generate plausible but incorrect content or get stuck in limited patterns | Text hallucination; image artifacts; repetitive outputs; semantic inconsistency |
