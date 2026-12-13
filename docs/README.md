@@ -144,3 +144,12 @@ CEREBRUM is a project of the Active Inference Institute. We acknowledge the cont
 ## Research manuscript
 
 - [CEREBRUM paper and template build](manuscript/README.md)
+
+## What changes when a model takes a different case?
+
+Choose a role from the
+[case functions](manuscript/components/main_text/5_case_functions_in_cognitive_models.md)
+and follow it through one of the
+[workflow transformations](manuscript/components/main_text/6_model_workflows_as_case_transformations.md).
+Identify which object is held fixed and how the transformation changes its relation to
+other objects. Check the input and output roles before comparing model behavior.
