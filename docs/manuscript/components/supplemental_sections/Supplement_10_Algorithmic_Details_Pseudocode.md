@@ -147,7 +147,7 @@ function configureInterfaces(targetCase):
 
 ## 10.3 Free Energy Calculation Algorithm
 
-The illustrative NOM and ACC routines below evaluate the reweighted scores of Supplement 8.2.3. They are standard variational free energies only at unit weights under the normalized laws of Supplement 1.1.
+The illustrative NOM and ACC routines below evaluate the reweighted scores of Supplement 8.2.3. They are standard variational free energies only at unit weights under the normalized laws of Supplement 1.
 
 ```
 function calculateFreeEnergy(model):
@@ -197,7 +197,7 @@ function calculateAccusativeFreeEnergy(model):
 
 ## 10.4 Case Selection Algorithm
 
-Evaluate each feasible case as a one-step experiment using the forecast and normalized, positive preferences of Supplement 1.5. Assume a nonempty menu and inverse temperature $\gamma>0$. This planning rule uses $G$ in place of the observed-data scores in Section 1.3.
+Evaluate each feasible case as a one-step experiment using the forecast and normalized, positive preferences of Supplement 1. Assume a nonempty menu and inverse temperature $\gamma>0$. This planning rule uses $G$ in place of the observed-data scores in the case softmax of Supplement 1.
 
 ```
 function selectOptimalCase(model, context, gamma, explore):

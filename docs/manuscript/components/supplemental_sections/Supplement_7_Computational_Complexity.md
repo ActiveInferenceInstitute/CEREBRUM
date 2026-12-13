@@ -12,12 +12,12 @@ To formalize our analysis, we adapt the traditional POMDP framework to an Active
 - $T: S \times A \times S \rightarrow [0,1]$ is the transition function, where $T(s'|s,a)$ represents the probability of transitioning to state $s'$ from state $s$ given action $a$
 - $\Omega$ is a finite set of observations $o$
 - $O: S \times A \times \Omega \rightarrow [0,1]$ is the observation function
-- $F_c$ is the variational free energy for the observed data, as in Supplement 1.1.
+- $F_c$ is the variational free energy for the observed data, as in Supplement 1.
 
 Separate the two computational tasks.
 
 1. Evaluate $F_c=D_{\rm KL}(q_c\parallel p_c(s))-\mathbb E_{q_c}[\log p_c(o\mid s)]$ for state estimation.
-2. Evaluate predictive $G(\pi)$ for action selection using an outcome preference law and a forecast (Supplement 1.5). An expected decrease in current $F_c$ measures a different quantity.
+2. Evaluate predictive $G(\pi)$ for action selection using an outcome preference law and a forecast (Supplement 1). An expected decrease in current $F_c$ measures a different quantity.
 
 Within this framework, we analyze how different case assignments affect computational resource requirements based on:
 1. State space complexity
@@ -209,7 +209,7 @@ Where:
 
 ## 7.5 Precision-Weighted Resource Allocation in Active Inference
 
-An optional scheduling heuristic uses $\beta(c,m)$ from Supplement 1.3 to prioritize computational resources. These case weights alone do not measure expected information gain. Possible scheduling policies include the following.
+An optional scheduling heuristic uses $\beta(c,m)$ from Supplement 1 to prioritize computational resources. These case weights alone do not measure expected information gain. Possible scheduling policies include the following.
 
 1. **Precision-Driven Priority Shifting**: Resources are allocated preferentially to high-precision components of the generative model, with precision distributions varying by case assignment:
    - [NOM] cases receive maximum precision for likelihood mapping $p(o|s,\theta)$

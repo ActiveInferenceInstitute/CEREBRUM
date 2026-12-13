@@ -17,6 +17,120 @@
       "value": 6,
       "source": "Turkish guide primary cases",
       "source_path": "docs/languages/turkish.md"
+    },
+    {
+      "claim_id": "case-example-prior",
+      "value": 0.5,
+      "source": "Two-state example input",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-diagnostic-1",
+      "value": 0.8,
+      "source": "Two-state example input",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-diagnostic-2",
+      "value": 0.2,
+      "source": "Two-state example input",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-belief-1",
+      "value": 0.6,
+      "source": "Two-state example input",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-belief-2",
+      "value": 0.4,
+      "source": "Two-state example input",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-preference",
+      "value": 0.7,
+      "source": "Two-state example input",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-blind",
+      "value": 0.56,
+      "source": "Two-state example input",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-complexity",
+      "value": 0.020136,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-accuracy",
+      "value": -0.777661,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-surprise",
+      "value": 0.693147,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-gap",
+      "value": 0.10465,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-vfe",
+      "value": 0.797797,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-risk",
+      "value": 0.043556,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-diagnostic-ambiguity",
+      "value": 0.500402,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-diagnostic-gain",
+      "value": 0.185527,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-diagnostic-efe",
+      "value": 0.543959,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-blind-ambiguity",
+      "value": 0.68593,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-blind-gain",
+      "value": 0.0,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
+    },
+    {
+      "claim_id": "case-example-blind-efe",
+      "value": 0.729486,
+      "source": "Two-state enumeration in nats rounded to six places",
+      "source_path": "tests/core/test_manuscript_functionals.py"
     }
   ]
 }

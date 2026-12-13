@@ -31,9 +31,9 @@ Traditional linguistic case systems evolved to serve human communication needs i
 
 The conjunctive case represents a model's role in synthesizing multiple predictive streams into coherent joint predictions that couldn't be achieved through simple composition of existing cases. Unlike traditional aggregation methods, the conjunctive case implements sophisticated fusion mechanisms that preserve the correlational structure across predictive streams.
 
-The mathematical formalism for a model in conjunctive case would extend the standard free energy equation as shown in Supplement 1, Section 1.11, representing the assembly of connected models participating in the joint prediction. The key innovation is that the likelihood term explicitly depends on multiple models' predictions rather than a single model's output, enabling integration of diverse predictive streams.
+The mathematical formalism for a model in conjunctive case would extend the standard free energy equation as shown in the Conjunction of Models section of Supplement 1, representing the assembly of connected models participating in the joint prediction. The key innovation is that the likelihood term explicitly depends on multiple models' predictions rather than a single model's output, enabling integration of diverse predictive streams.
 
-In the message-passing formulation, the conjunctive case would introduce unique update rules as described in Supplement 1, Section 1.12, with weighting factors for individual model predictions, as well as a multiplicative integration of predictions that captures interdependencies beyond simple weighted averaging. This formulation enables rich joint inference across model collectives.
+In the message-passing formulation, the conjunctive case would introduce unique update rules as described in the Conjunctive Mean Distribution section of Supplement 1, with weighting factors for individual model predictions, as well as a multiplicative integration of predictions that captures interdependencies beyond simple weighted averaging. This formulation enables rich joint inference across model collectives.
 
 ### 2.3.1 Unique Properties of the Conjunctive Case
 
@@ -60,7 +60,7 @@ The recursive case enables a model to apply its transformations to itself, creat
 
 In the recursive case, a model assumes both agent and object roles simultaneously, creating feedback loops that enable complex self-modification behaviors. This case would be particularly relevant for metalearning systems and artificial neural networks that modify their own architectures.
 
-The recursive case would introduce unique precision dynamics as formalized in Supplement 1, Section 1.13. The key innovation is that the model appears on both sides of the transformation, creating a form of self-reference that traditional case systems don't accommodate. This enables models to introspect and modify their own parameters through self-directed transformations.
+The recursive case would introduce unique precision dynamics as formalized in the Recursive Case Formulation in Supplement 1. The key innovation is that the model appears on both sides of the transformation, creating a form of self-reference that traditional case systems don't accommodate. This enables models to introspect and modify their own parameters through self-directed transformations.
 
 ### 2.4.1 Unique Properties of the Recursive Case
 
