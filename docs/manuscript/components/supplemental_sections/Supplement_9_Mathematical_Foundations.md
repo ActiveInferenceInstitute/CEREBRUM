@@ -176,21 +176,17 @@ Increasing precision locally decreases the score for $R<1/\lambda$ and increases
 
 ### 9.3.3 Information-Theoretic Measures of Case Relationships
 
-The relationships between different cases can be quantified using information theory.
+**Definition 9.3.3** (Case and state information). Specify a joint law of the case label $C$ and hidden state $H$. Then
 
-**Definition 9.3.3** (Case Mutual Information). The mutual information between two cases $C_1$ and $C_2$ with respect to a model $M$ is:
+$$I(H;C)=\sum_{c:p(c)>0}p(c)D_{\rm KL}(p(h\mid c)\parallel p(h)).$$
 
-$$I(C_1; C_2; M) = \mathbb{E}_{p(\mathbf{o})}[D_{KL}[p(\mathbf{h}|\mathbf{o}, C_1) \parallel p(\mathbf{h})] - D_{KL}[p(\mathbf{h}|\mathbf{o}, C_1) \parallel p(\mathbf{h}|\mathbf{o}, C_2)]]$$
+Two separately fitted posterior distributions alone do not determine this mutual information. For example, the case probabilities must be supplied to obtain the marginal $p(h)$.
 
-This measures how much information about hidden states is shared across cases.
+**Theorem 9.3.3** (Local processing). Fix one case $c$ of positive probability. Under its conditional law, take two variables $X,Y$ and deterministic maps $f,g$. Then
 
-**Theorem 9.3.3** (Information Conservation in Case Transformations). For a transformation $f: C_1 \rightarrow C_2$ that preserves model semantics, the following inequality holds:
+$$I(f(X);g(Y)\mid C=c)\leq I(X;Y\mid C=c).$$
 
-$$I(X; Y|C_1) \geq I(f(X); f(Y)|C_2)$$
-
-where $I(X; Y|C)$ is the mutual information between variables $X$ and $Y$ conditioned on case $C$.
-
-*Proof*: This follows from the data processing inequality in information theory. The transformation $f$ cannot create new information beyond what was present in the original case representation. $\square$
+*Proof.* Under this fixed law $f(X),X,Y,g(Y)$ form a Markov chain. Apply the data processing inequality at each end. Changing the conditioning event to another case can change the law and invalidates this argument. $\square$
 
 ## 9.4 Multiple Dispatch and Case Polymorphism
 
