@@ -53,7 +53,7 @@ The second term penalizes pairwise dependence under a specified joint law $Q$ of
 | Policy Evaluation | Case transition | $G(\pi)$ |
 | Precision Parameters | Likelihood precision | $\lambda$ |
 | Belief Updating | Mean-field update | $q_i\propto\exp(\mathbb E_{q_{-i}}[\log p(o,z\mid C)])$ |
-| Expected Free Energy | Future planning | Risk plus ambiguity (Supplement 1.5) |
+| Expected Free Energy | Future planning | Risk plus ambiguity (Supplement 1) |
 | Markov Blankets | Case interfaces | $B_C(M)\subseteq\mathrm{MB}(M)$ |
 | Hierarchical Models | Case Transformation Sequences | $C_1 \rightarrow C_2 \rightarrow C_3$ |
 | Action Selection | Case-Based Policy | $\pi^*(C) = \arg\min_\pi G(\pi\mid C)$ |
@@ -146,7 +146,7 @@ These updates are implemented as message passing operations, with the form of me
 
 ## 8.4 Expected Free Energy (EFE) for Case Selection
 
-Let $\pi$ specify a candidate transformation. Construct its predictive law $Q_\pi(s,y)$ before observing the next reading. In the notation of Supplement 1.5,
+Let $\pi$ specify a candidate transformation. Construct its predictive law $Q_\pi(s,y)$ before observing the next reading. In the notation of Supplement 1,
 
 $$
 \begin{aligned}
@@ -156,7 +156,7 @@ D_{\rm KL}(Q_\pi(s\mid y)\parallel r_\pi).
 \end{aligned}
 $$
 
-The conditional state law follows from the same forecast as the predictive marginal $r_\pi$. A divergence between two likelihood models does not measure this gain. For a finite feasible set, choose a minimizer of $G$ or sample with weights proportional to $\exp(-\gamma G(\pi))$. Here $\gamma$ is a policy inverse temperature. Supplement 10.4 gives pseudocode.
+The conditional state law follows from the same forecast as the predictive marginal $r_\pi$. A divergence between two likelihood models does not measure this gain. For a finite feasible set, choose a minimizer of $G$ or sample with weights proportional to $\exp(-\gamma G(\pi))$. Here $\gamma$ is a policy inverse temperature. Supplement 10 gives the case selection algorithm.
 
 ## 8.5 Precision Dynamics
 

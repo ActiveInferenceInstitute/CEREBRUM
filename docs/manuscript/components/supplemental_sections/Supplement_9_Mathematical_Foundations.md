@@ -129,7 +129,7 @@ These contribute to the overall transformation impact. $\square$
 
 ### 9.2.3 Expected Free Energy
 
-**Definition 9.2.3** (Predictive EFE). Fix case $C$, policy $\pi$ and future time $\tau$. Suppress those indices and write $Q(h,y)=r(h)L(y\mid h)$ for the forecast of hidden state and outcome, $u(y)$ for the outcome marginal, and $P_*(y)>0$ for normalized preferences. In the finite convention of Supplement 1.5,
+**Definition 9.2.3** (Predictive EFE). Fix case $C$, policy $\pi$ and future time $\tau$. Suppress those indices and write $Q(h,y)=r(h)L(y\mid h)$ for the forecast of hidden state and outcome, $u(y)$ for the outcome marginal, and $P_*(y)>0$ for normalized preferences. In the finite convention of Supplement 1,
 
 $$G=\mathbb E_Q[\log r(h)-\log Q(h\mid y)-\log P_*(y)].$$
 
@@ -172,7 +172,7 @@ Increasing precision locally decreases the score for $R<1/\lambda$ and increases
 
 **Definition 9.3.2** (Case-Specific Precision Profile). A case $C$ may specify positive likelihood precisions for independent Gaussian observation dimensions.
 
-**Decision rule 9.3.2** (Case Selection). For observed data, compare variational scores as in Supplement 1.3. For a future experiment, minimize $G$ over a specified set of feasible case policies with common preferences. Averaging future variational scores over predicted observations defines another criterion. It does not establish optimality for $G$.
+**Decision rule 9.3.2** (Case Selection). For observed data, compare variational scores as in Supplement 1. For a future experiment, minimize $G$ over a specified set of feasible case policies with common preferences. Averaging future variational scores over predicted observations defines another criterion. It does not establish optimality for $G$.
 
 ### 9.3.3 Information-Theoretic Measures of Case Relationships
 
