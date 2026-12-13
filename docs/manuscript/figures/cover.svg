@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 950" width="1120" height="950" role="img" font-family="Helvetica, Arial, sans-serif"><title>One model in different roles</title><desc>Eight linguistic cases surround a single model. The case specifies the role a model takes in a relation.</desc>
+<rect x="0" y="0" width="1120" height="950" fill="#141414" stroke="none" stroke-width="1"/>
+<rect x="54" y="57" width="13" height="13" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="84.00" y="74.00" font-size="25" font-weight="700" text-anchor="start" fill="#ff675d">CASE-BASED MODELING</text>
+<text x="50.00" y="145.00" font-size="49" font-weight="700" text-anchor="start" fill="#ffffff">One model in different roles</text>
+<path d="M54.00 185.00 L1066.00 185.00" stroke="#444444" fill="none" stroke-width="2" />
+<path d="M560.00 475.00 L560.00 270.00" stroke="#747474" fill="none" stroke-width="3" />
+<circle cx="560.00" cy="270.00" r="10" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="560.00" y="246.00" font-size="27" font-weight="700" text-anchor="middle" fill="#ffffff">Nominative</text>
+<path d="M560.00 475.00 L818.09 330.04" stroke="#747474" fill="none" stroke-width="3" />
+<circle cx="818.09" cy="330.04" r="10" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="818.09" y="306.04" font-size="27" font-weight="700" text-anchor="middle" fill="#ffffff">Accusative</text>
+<path d="M560.00 475.00 L925.00 475.00" stroke="#747474" fill="none" stroke-width="3" />
+<circle cx="925.00" cy="475.00" r="10" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="925.00" y="451.00" font-size="27" font-weight="700" text-anchor="middle" fill="#ffffff">Dative</text>
+<path d="M560.00 475.00 L818.09 619.96" stroke="#747474" fill="none" stroke-width="3" />
+<circle cx="818.09" cy="619.96" r="10" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="818.09" y="660.96" font-size="27" font-weight="700" text-anchor="middle" fill="#ffffff">Genitive</text>
+<path d="M560.00 475.00 L560.00 680.00" stroke="#747474" fill="none" stroke-width="3" />
+<circle cx="560.00" cy="680.00" r="10" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="560.00" y="721.00" font-size="27" font-weight="700" text-anchor="middle" fill="#ffffff">Instrumental</text>
+<path d="M560.00 475.00 L301.91 619.96" stroke="#747474" fill="none" stroke-width="3" />
+<circle cx="301.91" cy="619.96" r="10" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="301.91" y="660.96" font-size="27" font-weight="700" text-anchor="middle" fill="#ffffff">Locative</text>
+<path d="M560.00 475.00 L195.00 475.00" stroke="#747474" fill="none" stroke-width="3" />
+<circle cx="195.00" cy="475.00" r="10" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="195.00" y="516.00" font-size="27" font-weight="700" text-anchor="middle" fill="#ffffff">Ablative</text>
+<path d="M560.00 475.00 L301.91 330.04" stroke="#747474" fill="none" stroke-width="3" />
+<circle cx="301.91" cy="330.04" r="10" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="301.91" y="306.04" font-size="27" font-weight="700" text-anchor="middle" fill="#ffffff">Vocative</text>
+<circle cx="560.00" cy="475.00" r="99" fill="#141414" stroke="#eeeeee" stroke-width="3"/>
+<text x="560.00" y="484.00" font-size="31" font-weight="700" text-anchor="middle" fill="#ffffff">Model</text>
+<path d="M54.00 767.00 L1066.00 767.00" stroke="#444444" fill="none" stroke-width="2" />
+<text x="54.00" y="830.00" font-size="32" font-weight="700" text-anchor="start" fill="#ffffff">The case describes how a model participates in a relation.</text>
+<text x="54.00" y="886.00" font-size="26" font-weight="400" text-anchor="start" fill="#c4c4c4">Read the eight basic cases as alternatives, in any order.</text>
+</svg>
