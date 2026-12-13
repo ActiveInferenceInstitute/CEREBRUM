@@ -4,55 +4,32 @@ This supplement provides detailed mathematical derivations and formulations conn
 
 ## 8.1 Generative Model Specification
 
-The generative model underlying CEREBRUM's active inference framework can be specified as a tuple $(S, A, T, \Omega, O, F, \pi)$ where:
+Let $S$, $A$ and $\Omega$ be the hidden-state, action and observation spaces. Condition on a case $C$ and a fixed action sequence. A shared precision parameter $\lambda$ has prior $p(\lambda\mid C)$. Distinguish it from a policy $\pi$ and from the case inverse temperature $\gamma$. For horizon $T\geq1$ take
 
-- $S$ represents the space of hidden states, which includes both environmental states and the internal states of models in various cases.
-- $A$ represents the action space, which crucially includes case transformation operations alongside traditional actions.
-- $T: S \times A \rightarrow P(S)$ specifies state transition dynamics, mapping current state and action to a probability distribution over next states.
-- $\Omega$ is the space of possible observations available to models.
-- $O: S \rightarrow P(\Omega)$ is the likelihood mapping from states to observations.
-- $F$ is the free energy functional that models minimize.
-- $\pi$ represents precision parameters modulating the influence of various probabilistic terms.
+$$
+\begin{aligned}
+&p(o_{1:T},s_{1:T},\lambda\mid a_{1:T-1},C)\\
+&=p(\lambda\mid C)p(s_1\mid C)
+\prod_{t=1}^{T}p(o_t\mid s_t,\lambda,C)
+\prod_{t=2}^{T}p(s_t\mid s_{t-1},a_{t-1},C).
+\end{aligned}
+$$
 
-For a model $M$ with case $C$, the generative model is instantiated with case-specific parameters:
-
-$$p(o_{1:T}, s_{1:T}, \pi | C) = p(s_1 | C) \prod_{t=1}^{T} p(o_t | s_t, C) p(s_t | s_{t-1}, a_{t-1}, C) p(\pi | C)$$
-
-This factorization represents how future observations and states depend on the current case assignment, with case-specific priors, likelihood mappings, and transition dynamics.
+The first state needs no predecessor. For $T=1$ the transition product is one. Fixing $\lambda$ recovers a case-specific likelihood as in Supplement 1.
 
 ## 8.2 Free Energy Principle in CEREBRUM
 
-The Variational Free Energy (VFE) functional for a model with case $C$ is defined as:
+For one observation let $z=(s,\lambda)$ and let $q$ be a normalized recognition law over $z$. Under the support conditions of Supplement 1,
 
-$$F[q, C] = D_{KL}[q(s, \pi) || p(s, \pi | o, C)] - \log p(o | C)$$
+$$
+\begin{aligned}
+F[q,C]&=D_{\rm KL}(q\parallel p(z\mid o,C))-\log p(o\mid C)\\
+&=\mathbb E_q[\log q(z)-\log p(z,o\mid C)]\\
+&=D_{\rm KL}(q\parallel p(z\mid C))-\mathbb E_q[\log p(o\mid z,C)].
+\end{aligned}
+$$
 
-This can be reformulated as:
-
-$$F[q, C] = E_q[\log q(s, \pi) - \log p(s, \pi, o | C)]$$
-
-Which decomposes into:
-
-$$F[q, C] = \underbrace{D_{KL}[q(s, \pi) || p(s, \pi | C)]}_{\text{Complexity}} - \underbrace{E_q[\log p(o | s, C)]}_{\text{Accuracy}}$$
-
-Further expanding the complexity term:
-
-$$D_{KL}[q(s, \pi) || p(s, \pi | C)] = \int q(s, \pi) \log \frac{q(s, \pi)}{p(s, \pi | C)} ds d\pi$$
-
-And expanding the accuracy term:
-
-$$E_q[\log p(o | s, C)] = \int q(s, \pi) \log p(o | s, C) ds d\pi$$
-
-These terms have specific interpretations in CEREBRUM:
-
-1. **Complexity** measures the divergence between the approximate posterior and the prior, which represents the computational cost of updating beliefs when adopting a case.
-
-2. **Accuracy** measures how well the model with a given case explains observations, which represents the explanatory power of a case assignment.
-
-For a time series of observations $o_{1:T}$, the path integral of free energy is:
-
-$$\mathcal{F}[q, C, o_{1:T}] = \sum_{t=1}^{T} F[q_t, C]$$
-
-Where $q_t$ represents the evolving belief distribution at time $t$. The principle of least action dictates that natural systems minimize this path integral.
+Complexity measures divergence from the prior in nats. Accuracy is expected log likelihood. Computing either term has a separate runtime cost. One may sum per-step scores for a sequence, but a joint trajectory ELBO requires specifying the trajectory recognition law and accounting for transition dependence.
 
 ### 8.2.1 Relationship Between Free Energy and Case Transformations
 
@@ -70,22 +47,22 @@ Where $I[q_i, q_j | C_i, C_j]$ represents the mutual information between models 
 
 | Active Inference Concept | CEREBRUM Implementation | Mathematical Formulation |
 |--------------------------|------------------------|--------------------------|
-| Generative Model | Case-Parametrized Model | $p(o, s, \pi | C)$ |
-| Variational Density | Case-Specific Beliefs | $q(s, \pi | C)$ |
-| Free Energy | Case-Specific Free Energy | $F[q, C]$ |
-| Policy Evaluation | Case Transformation Selection | $G(\pi_{C_1 \rightarrow C_2})$ |
-| Precision Parameters | Case-Modulated Parameters | $\pi_C$ |
-| Belief Updating | Case-Specific Message Passing | $q(s_i) \propto \exp(E_{q(\backslash s_i)}[\log p(o, s, \pi | C)])$ |
-| Expected Free Energy | Case Transformation Planning | $G(\pi) = E_{q(o, s | \pi)}[\log q(s | \pi) - \log p(o, s | \pi)]$ |
-| Markov Blankets | Case Boundaries | $\text{Case}(M) \subseteq \text{MB}(M)$ |
+| Generative Model | Case-dependent joint | $p(o,z\mid C)$ |
+| Variational Density | Case-specific beliefs | $q(z)$ |
+| Free Energy | Fit to data | $F[q,C]$ |
+| Policy Evaluation | Case transition | $G(\pi)$ |
+| Precision Parameters | Likelihood precision | $\lambda$ |
+| Belief Updating | Mean-field update | $q_i\propto\exp(\mathbb E_{q_{-i}}[\log p(o,z\mid C)])$ |
+| Expected Free Energy | Future planning | Risk plus ambiguity (Supplement 1.5) |
+| Markov Blankets | Case interfaces | $B_C(M)\subseteq\mathrm{MB}(M)$ |
 | Hierarchical Models | Case Transformation Sequences | $C_1 \rightarrow C_2 \rightarrow C_3$ |
-| Action Selection | Case-Based Policy | $\pi^*(C) = \arg\min_\pi G(\pi | C)$ |
+| Action Selection | Case-Based Policy | $\pi^*(C) = \arg\min_\pi G(\pi\mid C)$ |
 | Prediction Errors | Case-Specific Prediction Errors | $\varepsilon_C = o - g(s, C)$ |
 | Active Inference | Active Case Management | Minimizing $F[q, C]$ through case selection |
 
 ### 8.2.3 Case-Specific Free Energy Applications
 
-Different cases in CEREBRUM implement specialized forms of free energy minimization, aligning with their functional roles in the system:
+The following case scores use fixed likelihood parameters. Weighting selected terms produces surrogate losses. Their negatives need not bound log evidence for the original model. For DAT take $s=(s_1,s_2)$.
 
 $$F_{NOM}[q] = D_{KL}[q(s) || p(s | C_{NOM})] - \alpha_{NOM} \cdot E_q[\log p(o | s, C_{NOM})]$$
 
@@ -98,8 +75,8 @@ $$F_{INS}[q] = D_{KL}[q(s, a) || p(s, a | C_{INS})] - E_q[\log p(o | s, a, C_{IN
 $$F_{GEN}[q] = D_{KL}[q(s) || p(s | C_{GEN})] - E_q[\log p(o | s, C_{GEN})] + \lambda_{GEN} \cdot E_q[\log p(r | s, C_{GEN})]$$
 
 Where:
-- $\alpha_{NOM}$ represents increased precision on accuracy for Nominative case
-- $\beta_{ACC}$ represents increased precision on complexity for Accusative case
+- $\alpha_{NOM}$ weights accuracy in the Nominative case
+- $\beta_{ACC}$ weights complexity in the Accusative case, independently of the selection weights $\beta(c,m)$
 - $p(s_1, s_2 | C_{DAT})$ captures the mediating role of Dative case connecting two state spaces
 - $p(s, a | C_{INS})$ jointly represents states and actions in Instrumental case
 - $\lambda_{GEN} \cdot E_q[\log p(r | s, C_{GEN})]$ adds a relational term for Genitive case
@@ -120,11 +97,11 @@ The following table characterizes how information flows change during case trans
 | NOM → GEN | $F_{NOM} \to F_{GEN}$ | Prediction to relation | $\Delta F \propto -\lambda_{GEN} \cdot E_q[\log p(r\|s,C_{GEN})]$ |
 | ACC → INS | $F_{ACC} \to F_{INS}$ | Error-correction to action | $\Delta F \propto -E_q[\log p(a\|s,C_{INS})]$ |
 
-Each transformation induces characteristic changes in the free energy landscape, with information flow redirected according to the functional role of the target case. The proportionality relations ($\Delta F \propto$) capture the dominant terms determining whether a transformation increases or decreases free energy.
+The proportionalities in this table are heuristic associations. To establish the direction and size of a change, evaluate the full difference in Section 8.2.1 under the specified laws.
 
 #### Multi-Scale Free Energy Minimization
 
-CEREBRUM implements free energy minimization across multiple scales:
+One can propose objectives at three scales.
 
 1. **Within-Case Scale**: Each model minimizes free energy according to its current case assignment
    $$F_i[q_i, C_i] \to \min$$
@@ -348,4 +325,4 @@ CEREBRUM makes several mathematical contributions to active inference theory:
 
 4. **Precision-Weighted Case Selection**: The softmax formulation of case selection with precision weighting $\beta(c, m)$ formalizes how systems adaptively allocate resources across competing functional roles.
 
-These advances extend active inference beyond its traditional formulation as a theory of brain function to a more general computational framework for adaptive systems with dynamic functional reconfiguration. 
+These advances extend active inference beyond its traditional formulation as a theory of brain function to a more general computational framework for adaptive systems with dynamic functional reconfiguration.

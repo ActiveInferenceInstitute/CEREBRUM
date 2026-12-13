@@ -28,7 +28,7 @@ Where:
 - $\mathbb{E}_q$ is the expectation under the approximate posterior
 - $p(o|\theta, c)$ is the likelihood of observations given parameters and case
 
-Case transformations are driven by free energy minimization, seeking the case that minimizes surprise:
+For fixed observations, minimizing $F$ compares upper bounds on surprise. The two rankings agree when posterior approximation gaps are equal.
 
 $$c^* = \arg\min_c F(m, c)$$
 
@@ -38,17 +38,11 @@ For practical implementation, the free energy can be decomposed into complexity 
 
 $$F(m, c) = \underbrace{D_{KL}[q(\theta|c) || p(\theta|c)]}_{\text{complexity}} - \underbrace{\mathbb{E}_q[\ln p(o|\theta, c)]}_{\text{accuracy}}$$
 
-The Expected Free Energy (EFE) for future timesteps $\tau$ is defined as:
+For a candidate case sequence $\mathbf c$, let $Q_\tau$ be its forecast of hidden parameters $\theta$ and a future reading $Y_\tau$. Write $u_\tau$ for the outcome marginal and $P_{*,\tau}$ for normalized positive outcome preferences. The predictive expected free energy at that step is
 
-$$G(m, c, \tau) = \mathbb{E}_{q(o_\tau, \theta|c)}[\ln q(\theta|c) - \ln p(o_\tau, \theta|c)]$$
+$$G_\tau(\mathbf c)=\mathbb E_{u_\tau}[-\ln P_{*,\tau}(Y_\tau)]-I_{Q_\tau}(\theta;Y_\tau).$$
 
-$$G(m, c, \tau) = \underbrace{\mathbb{E}_{q(o_\tau, \theta|c)}[\ln q(\theta|c) - \ln p(\theta|c, o_\tau)]}_{\text{epistemic value}} - \underbrace{\mathbb{E}_{q(o_\tau|c)}[\ln p(o_\tau)]}_{\text{pragmatic value}}$$
-
-The multi-step expected free energy for a sequence of case transformations is:
-
-$$G(m, \mathbf{c}) = \sum_{\tau=t}^{T} G(m, c_\tau, \tau)$$
-
-Where $\mathbf{c} = \{c_t, c_{t+1}, \ldots, c_T\}$ is a sequence of case transformations.
+Use the conditional and marginal of the same forecast to compute mutual information. For an additive planning objective, sum over future steps. This sum need not equal the information objective for a joint trajectory. See the [two-sensor example](../manuscript/components/supplemental_sections/Supplement_1_Mathematical_Formalization.md) for the distinction between EFE and a decrease in current variational free energy.
 
 ## 2. Precision-Weighted Message Passing
 
@@ -159,13 +153,11 @@ Where:
 - $a^*$ is the optimal action
 - $G(s, a)$ is the expected free energy after taking action $a$ in state $s$
 
-The expected free energy for action selection is:
+For a forecast $Q_a(s',y\mid s)$ over next state and observation, let $u_a$ be its outcome marginal at fixed $s$. For the positive preference law $P_*$, use
 
-$$G(s, a) = \underbrace{\mathbb{E}_{q(s'|s,a)}[D_{KL}[q(s'|s,a) || p(s'|s,a)]]}_{\text{epistemic value}} + \underbrace{\mathbb{E}_{q(s'|s,a)}[C(s')]}_{\text{pragmatic value}}$$
+$$G(s,a)=D_{\rm KL}(u_a\parallel P_*)+H_{Q_a}(Y\mid S').$$
 
-Where:
-- $s'$ is the next state
-- $C(s')$ is the cost function
+This is the risk and ambiguity form of Section 1.2 with the next state as the information target.
 
 For locative case [LOC], context integration follows:
 
@@ -447,4 +439,4 @@ Where:
 | ABL | Source tracking | Superior temporal sulcus | Attribution systems |
 | VOC | Communication | Language areas | Interface modules |
 
-This comprehensive framework provides a rigorous mathematical foundation for CEREBRUM's integration with Active Inference principles, enabling principled case transformations and model interactions. 
+This comprehensive framework provides a rigorous mathematical foundation for CEREBRUM's integration with Active Inference principles, enabling principled case transformations and model interactions.

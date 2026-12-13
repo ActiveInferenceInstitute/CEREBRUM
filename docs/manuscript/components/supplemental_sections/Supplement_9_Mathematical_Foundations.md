@@ -50,7 +50,7 @@ where:
 
 **Theorem 9.2.1** (Free Energy Decomposition). The variational free energy can be decomposed into accuracy and complexity terms:
 
-$$\mathcal{F}(\mathbf{s}, \mathbf{o}) = \underbrace{\mathbb{E}_{q(\mathbf{h}|\mathbf{s})}[-\ln p(\mathbf{o}|\mathbf{h})]}_{\text{Accuracy (expected negative log-likelihood)}} + \underbrace{D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h})]}_{\text{Complexity (divergence from prior)}}$$
+$$\mathcal{F}(\mathbf{s}, \mathbf{o}) = \underbrace{\mathbb{E}_{q(\mathbf{h}|\mathbf{s})}[-\ln p(\mathbf{o}|\mathbf{h})]}_{\text{Negative accuracy}} + \underbrace{D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h})]}_{\text{Complexity (divergence from prior)}}$$
 
 *Proof*: Starting with Definition 9.2.1, we apply Bayes' rule to the posterior:
 
@@ -129,71 +129,50 @@ These contribute to the overall transformation impact. $\square$
 
 ### 9.2.3 Expected Free Energy
 
-The active inference framework extends to future-directed policies through expected free energy.
+**Definition 9.2.3** (Predictive EFE). Fix case $C$, policy $\pi$ and future time $\tau$. Suppress those indices and write $Q(h,y)=r(h)L(y\mid h)$ for the forecast of hidden state and outcome, $u(y)$ for the outcome marginal, and $P_*(y)>0$ for normalized preferences. In the finite convention of Supplement 1.5,
 
-**Definition 9.2.3** (Expected Free Energy). For a policy $\pi$ and a case $C$, the expected free energy at future time $\tau$ is:
+$$G=\mathbb E_Q[\log r(h)-\log Q(h\mid y)-\log P_*(y)].$$
 
-$$\mathcal{G}_C(\pi, \tau) = \mathbb{E}_{q(\mathbf{o}_\tau, \mathbf{h}_\tau|\pi)}[\ln q(\mathbf{h}_\tau|\pi) - \ln p(\mathbf{h}_\tau, \mathbf{o}_\tau; \boldsymbol{\pi}_C)]$$
+Here $Q(h\mid y)$ is the conditional **of the same forecast**, evaluated only for $u(y)>0$.
 
-where $q(\mathbf{o}_\tau, \mathbf{h}_\tau|\pi)$ is the predictive distribution under policy $\pi$.
+**Theorem 9.2.3** (Decomposition). Under these assumptions, minimizing $G$ favors informative experiments at fixed expected preference cost.
 
-**Theorem 9.2.3** (Decomposition of Expected Free Energy). The expected free energy can be decomposed into:
+*Proof.* Average the log conditional-to-marginal ratio over the forecast to obtain mutual information,
 
-$$\mathcal{G}_C(\pi, \tau) = \underbrace{\mathbb{E}_{q(\mathbf{o}_\tau, \mathbf{h}_\tau|\pi)}[\ln q(\mathbf{h}_\tau|\mathbf{o}_\tau, \pi) - \ln p(\mathbf{h}_\tau|\mathbf{o}_\tau)]}_{\text{Expected posterior divergence}} + \underbrace{\mathbb{E}_{q(\mathbf{o}_\tau|\pi)}[D_{KL}[q(\mathbf{o}_\tau|\pi) \parallel p(\mathbf{o}_\tau)]]}_{\text{Expected information gain}}$$
+$$I_Q(H;Y)=\sum_{y:u(y)>0}u(y)D_{\rm KL}(Q(h\mid y)\parallel r).$$
 
-*Proof*: Expanding the joint probability and applying the product rule:
-
-$$
-\begin{aligned}
-\mathcal{G}_C(\pi, \tau) &= \mathbb{E}_{q(\mathbf{o}_\tau, \mathbf{h}_\tau|\pi)}[\ln q(\mathbf{h}_\tau|\pi) - \ln p(\mathbf{h}_\tau|\mathbf{o}_\tau) - \ln p(\mathbf{o}_\tau)] \\
-&= \mathbb{E}_{q(\mathbf{o}_\tau, \mathbf{h}_\tau|\pi)}[\ln q(\mathbf{h}_\tau|\pi) - \ln p(\mathbf{h}_\tau|\mathbf{o}_\tau)] - \mathbb{E}_{q(\mathbf{o}_\tau|\pi)}[\ln p(\mathbf{o}_\tau)]
-\end{aligned}
-$$
-
-The first term can be further decomposed by adding and subtracting $\ln q(\mathbf{h}_\tau|\mathbf{o}_\tau, \pi)$:
+Substituting $Q(h\mid y)=r(h)L(y\mid h)/u(y)$ gives
 
 $$
 \begin{aligned}
-\mathbb{E}_{q(\mathbf{o}_\tau, \mathbf{h}_\tau|\pi)}[\ln q(\mathbf{h}_\tau|\pi) - \ln p(\mathbf{h}_\tau|\mathbf{o}_\tau)] &= \mathbb{E}_{q(\mathbf{o}_\tau, \mathbf{h}_\tau|\pi)}[\ln q(\mathbf{h}_\tau|\pi) - \ln q(\mathbf{h}_\tau|\mathbf{o}_\tau, \pi) + \ln q(\mathbf{h}_\tau|\mathbf{o}_\tau, \pi) - \ln p(\mathbf{h}_\tau|\mathbf{o}_\tau)] \\
-&= \mathbb{E}_{q(\mathbf{o}_\tau|\pi)}[D_{KL}[q(\mathbf{h}_\tau|\pi) \parallel q(\mathbf{h}_\tau|\mathbf{o}_\tau, \pi)]] + \mathbb{E}_{q(\mathbf{o}_\tau, \mathbf{h}_\tau|\pi)}[\ln q(\mathbf{h}_\tau|\mathbf{o}_\tau, \pi) - \ln p(\mathbf{h}_\tau|\mathbf{o}_\tau)]
+G&=\mathbb E_u[-\log P_*(Y)]-I_Q(H;Y)\\
+ &=\mathbb E_u[\log u(Y)-\log P_*(Y)]-\mathbb E_Q[\log L(Y\mid H)]\\
+ &=D_{\rm KL}(u\parallel P_*)+H_Q(Y\mid H).
 \end{aligned}
 $$
 
-The first term is the expected information gain about hidden states, and the second term is the expected posterior divergence. $\square$
+The first term in the last line is outcome risk. The second is conditional entropy (ambiguity). Replacing $Q(h\mid y)$ in the definition with another conditional $b(h\mid y)$ adds $\mathbb E_u D_{\rm KL}(Q(h\mid Y)\parallel b(h\mid Y))$ when finite. Dropping this gap would change the functional. $\square$
 
 ## 9.3 Precision and Uncertainty
 
 ### 9.3.1 Precision Matrices and Uncertainty
 
-Precision plays a central role in CEREBRUM's case representations.
+**Definition 9.3.1** (Precision Matrix). For a Gaussian likelihood with positive definite covariance $\Sigma$, precision is $\Pi=\Sigma^{-1}$.
 
-**Definition 9.3.1** (Precision Matrix). For a Gaussian likelihood model $p(\mathbf{o}|\mathbf{h}) = \mathcal{N}(g(\mathbf{h}), \boldsymbol{\Sigma})$, the precision matrix is $\boldsymbol{\Pi} = \boldsymbol{\Sigma}^{-1}$, where $g(\mathbf{h})$ is the generative mapping from hidden states to observations.
+**Theorem 9.3.1** (Sensitivity to precision). For a scalar Gaussian observation with mean $g(h)$ and precision $\lambda>0$, hold $q$, $g$ and the state prior fixed. Put $R=\mathbb E_q[(o-g(h))^2]<\infty$.
 
-**Theorem 9.3.1** (Precision and Free Energy). Increased precision on a specific observation dimension reduces free energy when predictions are accurate, but increases it when predictions are inaccurate.
+*Proof.* Including the likelihood normalizer gives
 
-*Proof*: For a univariate Gaussian likelihood with precision $\pi$, the contribution to free energy is:
+$$\mathbb E_q[-\log p(o\mid h,\lambda)]=\tfrac12\log(2\pi/\lambda)+\tfrac12\lambda R,\qquad
+\frac{\partial F}{\partial\lambda}=\tfrac12(R-1/\lambda).$$
 
-$$-\ln p(o|h) = \frac{1}{2}\ln(2\pi/\pi) + \frac{\pi}{2}(o - g(h))^2$$
-
-Taking the derivative with respect to precision:
-
-$$\frac{\partial(-\ln p(o|h))}{\partial \pi} = -\frac{1}{2\pi} + \frac{1}{2}(o - g(h))^2$$
-
-This is negative when $(o - g(h))^2 < 1/\pi$, meaning prediction errors are small relative to expected variance, and positive otherwise. $\square$
+Increasing precision locally decreases the score for $R<1/\lambda$ and increases it for $R>1/\lambda$. At equality the derivative vanishes. $\square$
 
 ### 9.3.2 Case-Specific Precision Allocation
 
-Different cases allocate precision differently across observation dimensions.
+**Definition 9.3.2** (Case-Specific Precision Profile). A case $C$ may specify positive likelihood precisions for independent Gaussian observation dimensions.
 
-**Definition 9.3.2** (Case-Specific Precision Profile). A case $C$ defines a precision profile $P_C: D \rightarrow \mathbb{R}^+$ mapping each dimension $d \in D$ of the observation space to a precision weight.
-
-**Theorem 9.3.2** (Optimal Case Selection). Given observations $\mathbf{o}$, the optimal case $C^*$ minimizes expected free energy:
-
-$$C^* = \arg\min_C \mathbb{E}_{p(\mathbf{o}'|\mathbf{o})}[\mathcal{F}_C(\mathbf{s}, \mathbf{o}')]$$
-
-where $p(\mathbf{o}'|\mathbf{o})$ is the predictive distribution over future observations.
-
-*Proof*: This follows directly from the active inference principle of minimizing expected free energy. The case that assigns precision optimally for future observations will minimize the expected free energy. $\square$
+**Decision rule 9.3.2** (Case Selection). For observed data, compare variational scores as in Supplement 1.3. For a future experiment, minimize $G$ over a specified set of feasible case policies with common preferences. Averaging future variational scores over predicted observations defines another criterion. It does not establish optimality for $G$.
 
 ### 9.3.3 Information-Theoretic Measures of Case Relationships
 
@@ -432,4 +411,4 @@ Formal verification ensures certain properties of case-bearing models.
 7. Guckenheimer, J., & Holmes, P. (2013). Nonlinear oscillations, dynamical systems, and bifurcations of vector fields. Springer.
 8. Boyd, S., & Vandenberghe, L. (2004). Convex optimization. Cambridge university press.
 9. Parisi, G. (1988). Statistical field theory. Addison-Wesley.
-10. Spivak, D. I. (2014). Category theory for the sciences. MIT Press. 
+10. Spivak, D. I. (2014). Category theory for the sciences. MIT Press.
