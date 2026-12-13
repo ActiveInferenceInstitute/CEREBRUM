@@ -260,3 +260,7 @@ reads it. The sidecar does not affect the project's build or runtime.
 ## Research manuscript
 
 - [CEREBRUM paper and template build](docs/manuscript/README.md)
+
+## Active Inference Skills
+
+See the [repository skill bundle](skills/README.md) for portable procedures, their source revisions, and installation instructions.
