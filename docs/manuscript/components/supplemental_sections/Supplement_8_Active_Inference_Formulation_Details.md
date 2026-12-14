@@ -13,7 +13,7 @@ $$
 \prod_{t=1}^{T}p(o_t\mid s_t,\lambda,C)
 \prod_{t=2}^{T}p(s_t\mid s_{t-1},a_{t-1},C).
 \end{aligned}
-$$
+$$ {#eq:case-trajectory-law}
 
 The first state needs no predecessor. For $T=1$ the transition product is one. Fixing $\lambda$ recovers a case-specific likelihood as in Supplement 1.
 
@@ -27,7 +27,7 @@ F[q,C]&=D_{\rm KL}(q\parallel p(z\mid o,C))-\log p(o\mid C)\\
 &=\mathbb E_q[\log q(z)-\log p(z,o\mid C)]\\
 &=D_{\rm KL}(q\parallel p(z\mid C))-\mathbb E_q[\log p(o\mid z,C)].
 \end{aligned}
-$$
+$$ {#eq:case-vfe-identity}
 
 Complexity measures divergence from the prior in nats. Accuracy is expected log likelihood. Computing either term has a separate runtime cost. One may sum per-step scores for a sequence, but a joint trajectory ELBO requires specifying the trajectory recognition law and accounting for transition dependence.
 
@@ -35,11 +35,11 @@ Complexity measures divergence from the prior in nats. Accuracy is expected log 
 
 Case transformations in CEREBRUM can be characterized by changes in the free energy landscape:
 
-$$\Delta F[C_1 \rightarrow C_2] = F[q, C_2] - F[q, C_1]$$
+$$\Delta F[C_1 \rightarrow C_2] = F[q, C_2] - F[q, C_1]$$ {#eq:case-transition-difference}
 
 This difference may have either sign. For a collection of models, one possible coordination score is
 
-$$F_{\rm total}=\sum_i F[q_i,C_i]+\sum_{i<j} I_{Q}(S_i;S_j).$$
+$$F_{\rm total}=\sum_i F[q_i,C_i]+\sum_{i<j} I_{Q}(S_i;S_j).$$ {#eq:case-network-objective}
 
 The second term penalizes pairwise dependence under a specified joint law $Q$ of the model states for the current cases. Marginal beliefs alone do not determine it. This design choice requires separate justification as a joint variational objective.
 
@@ -64,15 +64,15 @@ The second term penalizes pairwise dependence under a specified joint law $Q$ of
 
 The following case scores use fixed likelihood parameters. Weighting selected terms produces surrogate losses. Their negatives need not bound log evidence for the original model. For DAT take $s=(s_1,s_2)$.
 
-$$F_{NOM}[q] = D_{KL}[q(s) || p(s | C_{NOM})] - \alpha_{NOM} \cdot E_q[\log p(o | s, C_{NOM})]$$
+$$F_{NOM}[q] = D_{KL}[q(s) || p(s | C_{NOM})] - \alpha_{NOM} \cdot E_q[\log p(o | s, C_{NOM})]$$ {#eq:nominative-conditional-objective}
 
-$$F_{ACC}[q] = \beta_{ACC} \cdot D_{KL}[q(s) || p(s | C_{ACC})] - E_q[\log p(o | s, C_{ACC})]$$
+$$F_{ACC}[q] = \beta_{ACC} \cdot D_{KL}[q(s) || p(s | C_{ACC})] - E_q[\log p(o | s, C_{ACC})]$$ {#eq:accusative-conditional-objective}
 
-$$F_{DAT}[q] = D_{KL}[q(s) || p(s_1, s_2 | C_{DAT})] - E_q[\log p(o | s, C_{DAT})]$$
+$$F_{DAT}[q] = D_{KL}[q(s) || p(s_1, s_2 | C_{DAT})] - E_q[\log p(o | s, C_{DAT})]$$ {#eq:dative-conditional-objective}
 
-$$F_{INS}[q] = D_{KL}[q(s, a) || p(s, a | C_{INS})] - E_q[\log p(o | s, a, C_{INS})]$$
+$$F_{INS}[q] = D_{KL}[q(s, a) || p(s, a | C_{INS})] - E_q[\log p(o | s, a, C_{INS})]$$ {#eq:instrumental-conditional-objective}
 
-$$F_{GEN}[q] = D_{KL}[q(s) || p(s | C_{GEN})] - E_q[\log p(o | s, C_{GEN})] + \lambda_{GEN} \cdot E_q[\log p(r | s, C_{GEN})]$$
+$$F_{GEN}[q] = D_{KL}[q(s) || p(s | C_{GEN})] - E_q[\log p(o | s, C_{GEN})] + \lambda_{GEN} \cdot E_q[\log p(r | s, C_{GEN})]$$ {#eq:genitive-conditional-objective}
 
 Where:
 - $\alpha_{NOM}$ weights accuracy in the Nominative case
@@ -87,7 +87,7 @@ These specialized forms enable principled adaptation of free energy minimization
 
 A transition from NOM to ACC shifts emphasis from prediction to error correction. A change from NOM or ACC to DAT gives incoming data a mediating role. INS exposes action-dependent likelihoods and GEN can score relational outputs. None of these changes determines the sign of $\Delta F$ alone. For example, with a common prior and fixed $q$ the unweighted difference reduces to
 
-$$\Delta F=\mathbb E_q\left[\log\frac{p(o\mid s,C_1)}{p(o\mid s,C_2)}\right].$$
+$$\Delta F=\mathbb E_q\left[\log\frac{p(o\mid s,C_1)}{p(o\mid s,C_2)}\right].$$ {#eq:case-log-likelihood-ratio}
 
 This comparison requires the same observation and common support. Changes to $q$ or the prior also affect the complexity difference.
 
@@ -96,13 +96,13 @@ This comparison requires the same observation and common support. Changes to $q$
 One can propose objectives at three scales.
 
 1. **Within-Case Scale**: Each model minimizes free energy according to its current case assignment
-   $$F_i[q_i, C_i] \to \min$$
+   $$F_i[q_i, C_i] \to \min$$ {#eq:local-energy-minimization}
 
 2. **Transformation Scale**: Case transformations are selected to minimize expected free energy
-   $$G(\pi_{C_1 \rightarrow C_2}) \to \min$$
+   $$G(\pi_{C_1 \rightarrow C_2}) \to \min$$ {#eq:transition-efe-minimization}
 
 3. **System Scale**: One may optimize the coordination score in Section 8.2.1 across feasible configurations.
-   $$F_{\rm total}\to\min$$
+   $$F_{\rm total}\to\min$$ {#eq:global-energy-minimization}
 
 This multi-scale optimization aligns with the nested Markov blanket formulation in the Free Energy Principle, where each scale offers a distinct perspective on the same underlying dynamics.
 
@@ -115,7 +115,7 @@ Each case modifies this formulation by emphasizing different components:
 
 For fixed observations an optional switching penalty gives
 
-$$F_{\rm trans}=F[q_2,C_2]+\rho D_{\rm KL}(q_2\parallel q_1),\qquad \rho\geq0.$$
+$$F_{\rm trans}=F[q_2,C_2]+\rho D_{\rm KL}(q_2\parallel q_1),\qquad \rho\geq0.$$ {#eq:transition-kl-penalty}
 
 Both laws must refer to the same variables. Finite cost for $\rho>0$ requires finite KL in the indicated direction. Section 8.8.3 gives the corresponding planning variant.
 
@@ -123,26 +123,26 @@ Both laws must refer to the same variables. Finite cost for $\rho>0$ requires fi
 
 For a model $M$ with case $C$, belief updates follow a variational message passing scheme. Assuming factorized approximate posteriors:
 
-$$q(s, \lambda) = \prod_i q(s_i) \prod_j q(\lambda_j)$$
+$$q(s, \lambda) = \prod_i q(s_i) \prod_j q(\lambda_j)$$ {#eq:mean-field-factorization}
 
 The update equations for each factor take the form:
 
-$$q(s_i) \propto \exp(E_{q(\backslash s_i)}[\log p(o, s, \lambda | C)])$$
+$$q(s_i) \propto \exp(E_{q(\backslash s_i)}[\log p(o, s, \lambda | C)])$$ {#eq:latent-coordinate-update}
 
-$$q(\lambda_j) \propto \exp(E_{q(\backslash \lambda_j)}[\log p(o, s, \lambda | C)])$$
+$$q(\lambda_j) \propto \exp(E_{q(\backslash \lambda_j)}[\log p(o, s, \lambda | C)])$$ {#eq:precision-coordinate-update}
 
 where $q(\backslash x)$ denotes the approximate posterior for all variables except $x$.
 
 These updates are implemented as message passing operations, with the form of messages determined by the model's case. Here the example messages hold precision fixed.
 
 - **Nominative [NOM]** messages emphasize prediction generation:
-  $$m_{\text{NOM}}(s_i \rightarrow o) = E_{q(s_{\backslash i})}[\log p(o | s, C=\text{NOM})]$$
+  $$m_{\text{NOM}}(s_i \rightarrow o) = E_{q(s_{\backslash i})}[\log p(o | s, C=\text{NOM})]$$ {#eq:nominative-message}
 
 - **Accusative [ACC]** messages emphasize belief updates:
-  $$m_{\text{ACC}}(o \rightarrow s_i) = E_{q(s_{\backslash i})}[\log p(o | s, C=\text{ACC})]$$
+  $$m_{\text{ACC}}(o \rightarrow s_i) = E_{q(s_{\backslash i})}[\log p(o | s, C=\text{ACC})]$$ {#eq:accusative-message}
 
 - **Dative [DAT]** messages emphasize mediation:
-  $$m_{\text{DAT}}(s_i \rightarrow s_j) = E_{q(s_{\backslash \{i,j\}})}[\log p(s_j | s_i, C=\text{DAT})]$$
+  $$m_{\text{DAT}}(s_i \rightarrow s_j) = E_{q(s_{\backslash \{i,j\}})}[\log p(s_j | s_i, C=\text{DAT})]$$ {#eq:dative-message}
 
 ## 8.4 Expected Free Energy (EFE) for Case Selection
 
@@ -154,7 +154,7 @@ G(\pi)&=-\sum_y u_\pi(y)\log P_*(y)-I_{Q_\pi}(S;Y),\\
 I_{Q_\pi}(S;Y)&=\sum_{y:u_\pi(y)>0}u_\pi(y)
 D_{\rm KL}(Q_\pi(s\mid y)\parallel r_\pi).
 \end{aligned}
-$$
+$$ {#eq:policy-preference-information}
 
 The conditional state law follows from the same forecast as the predictive marginal $r_\pi$. A divergence between two likelihood models does not measure this gain. For a finite feasible set, choose a minimizer of $G$ or sample with weights proportional to $\exp(-\gamma G(\pi))$. Here $\gamma$ is a policy inverse temperature. Supplement 10 gives the case selection algorithm.
 
@@ -163,7 +163,7 @@ The conditional state law follows from the same forecast as the predictive margi
 Suppose likelihood block $i$ has $d_i$ conditionally independent Gaussian errors with common precision $\lambda_i>0$. Write $\varepsilon_i$ for the residual vector. With independent precision priors and the mean-field assumption of Section 8.3, the update is
 
 $$q(\lambda_i)\propto p(\lambda_i\mid C)\lambda_i^{d_i/2}
-\exp\left(-\tfrac12\lambda_i\mathbb E_{q(s)}[\|\varepsilon_i\|^2]\right).$$
+\exp\left(-\tfrac12\lambda_i\mathbb E_{q(s)}[\|\varepsilon_i\|^2]\right).$$ {#eq:precision-posterior}
 
 The power of $\lambda_i$ comes from the Gaussian normalizer. It cannot be omitted when inferring precision. Cases may change the prior on precision. These observation parameters are distinct from the inverse temperature in policy selection.
 
@@ -239,7 +239,7 @@ This complexity analysis reveals an important tradeoff: case assignments effecti
 
 For a system with $k$ models in potentially different cases, the total computational complexity is bounded by:
 
-$$O\left(\sum_{i=1}^{k} C(C_i) + \sum_{i,j} T(C_i, C_j)\right)$$
+$$O\left(\sum_{i=1}^{k} C(C_i) + \sum_{i,j} T(C_i, C_j)\right)$$ {#eq:case-network-complexity}
 
 Where $C(C_i)$ is the complexity of inference in case $C_i$ and $T(C_i, C_j)$ is the transformation cost between cases.
 
@@ -264,11 +264,11 @@ The key mathematical distinction of CEREBRUM is the explicit parameterization of
 
 Standard variational message passing updates take the form:
 
-$$\log q(s_i) = E_{q(s_{\backslash i})}[\log p(o, s)] + \text{const}$$
+$$\log q(s_i) = E_{q(s_{\backslash i})}[\log p(o, s)] + \text{const}$$ {#eq:standard-log-update}
 
 CEREBRUM generalizes this to case-dependent message passing:
 
-$$\log q(s_i | C) = E_{q(s_{\backslash i}|C)}[\log p(o, s | C)] + \text{const}$$
+$$\log q(s_i | C) = E_{q(s_{\backslash i}|C)}[\log p(o, s | C)] + \text{const}$$ {#eq:conditional-log-update}
 
 The case parameter $C$ modifies both the form of the joint distribution $p(o, s | C)$ and the factorization of the approximate posterior $q(s | C)$.
 
@@ -276,7 +276,7 @@ The case parameter $C$ modifies both the form of the joint distribution $p(o, s 
 
 For a fixed pair of cases one may add a switching cost to the predictive objective in Section 8.4. With a current belief $q_1$ and a policy-dependent candidate belief $q_{2,\pi}$ on the same state space,
 
-$$J(\pi)=G(\pi)+\rho D_{\rm KL}(q_{2,\pi}\parallel q_1).$$
+$$J(\pi)=G(\pi)+\rho D_{\rm KL}(q_{2,\pi}\parallel q_1).$$ {#eq:policy-switch-cost}
 
 This regularizer penalizes changes in belief. It is distinct from information gain, which averages over possible future readings. With finite KL, setting $\rho=0$ recovers the unpenalized EFE.
 

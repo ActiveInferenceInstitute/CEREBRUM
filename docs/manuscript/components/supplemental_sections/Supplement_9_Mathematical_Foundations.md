@@ -41,7 +41,7 @@ The free energy principle provides the theoretical basis for CEREBRUM's inferenc
 
 **Definition 9.2.1** (Variational Free Energy). For a model $M$ with internal states $\mathbf{s}$ and observations $\mathbf{o}$, the variational free energy is defined as:
 
-$$\mathcal{F}(\mathbf{s}, \mathbf{o}) = D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h}|\mathbf{o})] - \ln p(\mathbf{o})$$
+$$\mathcal{F}(\mathbf{s}, \mathbf{o}) = D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h}|\mathbf{o})] - \ln p(\mathbf{o})$$ {#eq:foundations-posterior-gap}
 
 where:
 - $q(\mathbf{h}|\mathbf{s})$ is the recognition density over hidden states $\mathbf{h}$ parameterized by internal state $\mathbf{s}$
@@ -50,7 +50,7 @@ where:
 
 **Theorem 9.2.1** (Free Energy Decomposition). The variational free energy can be decomposed into accuracy and complexity terms:
 
-$$\mathcal{F}(\mathbf{s}, \mathbf{o}) = \underbrace{\mathbb{E}_{q(\mathbf{h}|\mathbf{s})}[-\ln p(\mathbf{o}|\mathbf{h})]}_{\text{Negative accuracy}} + \underbrace{D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h})]}_{\text{Complexity (divergence from prior)}}$$
+$$\mathcal{F}(\mathbf{s}, \mathbf{o}) = \underbrace{\mathbb{E}_{q(\mathbf{h}|\mathbf{s})}[-\ln p(\mathbf{o}|\mathbf{h})]}_{\text{Negative accuracy}} + \underbrace{D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h})]}_{\text{Complexity (divergence from prior)}}$$ {#eq:foundations-complexity-accuracy}
 
 *Proof*: Starting with Definition 9.2.1, we apply Bayes' rule to the posterior:
 
@@ -61,7 +61,7 @@ $$
 &= \int q(\mathbf{h}|\mathbf{s}) \ln \frac{q(\mathbf{h}|\mathbf{s})}{p(\mathbf{h}) \cdot p(\mathbf{o}|\mathbf{h}) / p(\mathbf{o})} d\mathbf{h} - \ln p(\mathbf{o}) \\
 &= \int q(\mathbf{h}|\mathbf{s}) \ln \frac{q(\mathbf{h}|\mathbf{s}) \cdot p(\mathbf{o})}{p(\mathbf{h}) \cdot p(\mathbf{o}|\mathbf{h})} d\mathbf{h} - \ln p(\mathbf{o})
 \end{aligned}
-$$
+$$ {#eq:foundations-bayes-expansion}
 
 Distributing the logarithm and separating terms:
 
@@ -70,29 +70,29 @@ $$
 \mathcal{F}(\mathbf{s}, \mathbf{o}) &= \int q(\mathbf{h}|\mathbf{s}) \ln \frac{q(\mathbf{h}|\mathbf{s})}{p(\mathbf{h})} d\mathbf{h} + \int q(\mathbf{h}|\mathbf{s}) \ln \frac{p(\mathbf{o})}{p(\mathbf{o}|\mathbf{h})} d\mathbf{h} - \ln p(\mathbf{o}) \\
 &= D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h})] + \int q(\mathbf{h}|\mathbf{s}) \ln p(\mathbf{o}) d\mathbf{h} - \int q(\mathbf{h}|\mathbf{s}) \ln p(\mathbf{o}|\mathbf{h}) d\mathbf{h} - \ln p(\mathbf{o})
 \end{aligned}
-$$
+$$ {#eq:foundations-integral-expansion}
 
 Since $\int q(\mathbf{h}|\mathbf{s}) d\mathbf{h} = 1$, we have $\int q(\mathbf{h}|\mathbf{s}) \ln p(\mathbf{o}) d\mathbf{h} = \ln p(\mathbf{o})$, giving:
 
-$$\mathcal{F}(\mathbf{s}, \mathbf{o}) = D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h})] - \mathbb{E}_{q(\mathbf{h}|\mathbf{s})}[\ln p(\mathbf{o}|\mathbf{h})]$$
+$$\mathcal{F}(\mathbf{s}, \mathbf{o}) = D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h})] - \mathbb{E}_{q(\mathbf{h}|\mathbf{s})}[\ln p(\mathbf{o}|\mathbf{h})]$$ {#eq:foundations-prior-decomposition}
 
 The second term is the negative expected log likelihood, which measures the (in)accuracy of predictions. $\square$
 
 **Corollary 9.2.1** (Evidence Lower Bound). The negative free energy provides a lower bound on the log model evidence:
 
-$$\ln p(\mathbf{o}) \geq -\mathcal{F}(\mathbf{s}, \mathbf{o})$$
+$$\ln p(\mathbf{o}) \geq -\mathcal{F}(\mathbf{s}, \mathbf{o})$$ {#eq:log-evidence-bound}
 
 *Proof*: Rearranging the definition of free energy:
 
-$$\mathcal{F}(\mathbf{s}, \mathbf{o}) + \ln p(\mathbf{o}) = D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h}|\mathbf{o})]$$
+$$\mathcal{F}(\mathbf{s}, \mathbf{o}) + \ln p(\mathbf{o}) = D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h}|\mathbf{o})]$$ {#eq:bound-gap-identity}
 
 Since KL divergence is always non-negative:
 
-$$\mathcal{F}(\mathbf{s}, \mathbf{o}) + \ln p(\mathbf{o}) \geq 0$$
+$$\mathcal{F}(\mathbf{s}, \mathbf{o}) + \ln p(\mathbf{o}) \geq 0$$ {#eq:bound-gap-nonnegative}
 
 Therefore:
 
-$$\ln p(\mathbf{o}) \geq -\mathcal{F}(\mathbf{s}, \mathbf{o})$$
+$$\ln p(\mathbf{o}) \geq -\mathcal{F}(\mathbf{s}, \mathbf{o})$$ {#eq:log-evidence-conclusion}
 
 This establishes the negative free energy as the Evidence Lower Bound (ELBO). $\square$
 
@@ -102,13 +102,13 @@ In CEREBRUM, free energy is case-dependent due to differences in precision weigh
 
 **Definition 9.2.2** (Case-Specific Free Energy). For a model $M$ in case $C$ with precision parameters $\boldsymbol{\pi}_C$, the case-specific free energy is:
 
-$$\mathcal{F}_C(\mathbf{s}, \mathbf{o}) = \mathbb{E}_{q(\mathbf{h}|\mathbf{s})}[-\ln p(\mathbf{o}|\mathbf{h}; \boldsymbol{\pi}_C)] + D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h})]$$
+$$\mathcal{F}_C(\mathbf{s}, \mathbf{o}) = \mathbb{E}_{q(\mathbf{h}|\mathbf{s})}[-\ln p(\mathbf{o}|\mathbf{h}; \boldsymbol{\pi}_C)] + D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h})]$$ {#eq:case-conditioned-energy}
 
 where $p(\mathbf{o}|\mathbf{h}; \boldsymbol{\pi}_C)$ is the likelihood function with case-specific precision weighting.
 
 **Theorem 9.2.2** (Free Energy Transformation). For cases $C_1$ and $C_2$ with a transformation $f: C_1 \rightarrow C_2$, the free energies relate as:
 
-$$\mathcal{F}_{C_2}(f(\mathbf{s}), \mathbf{o}) = \mathcal{F}_{C_1}(\mathbf{s}, \mathbf{o}) + \Delta \mathcal{F}_{f}(\mathbf{s}, \mathbf{o})$$
+$$\mathcal{F}_{C_2}(f(\mathbf{s}), \mathbf{o}) = \mathcal{F}_{C_1}(\mathbf{s}, \mathbf{o}) + \Delta \mathcal{F}_{f}(\mathbf{s}, \mathbf{o})$$ {#eq:case-transformation-energy}
 
 where $\Delta \mathcal{F}_{f}(\mathbf{s}, \mathbf{o})$ is the transformation impact on free energy.
 
@@ -119,7 +119,7 @@ $$
 \mathcal{F}_{C_2}(f(\mathbf{s}), \mathbf{o}) &= \mathbb{E}_{q(\mathbf{h}|f(\mathbf{s}))}[-\ln p(\mathbf{o}|\mathbf{h}; \boldsymbol{\pi}_{C_2})] + D_{KL}[q(\mathbf{h}|f(\mathbf{s})) \parallel p(\mathbf{h})] \\
 \mathcal{F}_{C_1}(\mathbf{s}, \mathbf{o}) &= \mathbb{E}_{q(\mathbf{h}|\mathbf{s})}[-\ln p(\mathbf{o}|\mathbf{h}; \boldsymbol{\pi}_{C_1})] + D_{KL}[q(\mathbf{h}|\mathbf{s}) \parallel p(\mathbf{h})]
 \end{aligned}
-$$
+$$ {#eq:transformed-energy-expansion}
 
 The difference $\Delta \mathcal{F}_{f}(\mathbf{s}, \mathbf{o})$ arises from:
 1. Changes in the recognition density: $q(\mathbf{h}|f(\mathbf{s}))$ vs. $q(\mathbf{h}|\mathbf{s})$
@@ -131,7 +131,7 @@ These contribute to the overall transformation impact. $\square$
 
 **Definition 9.2.3** (Predictive EFE). Fix case $C$, policy $\pi$ and future time $\tau$. Suppress those indices and write $Q(h,y)=r(h)L(y\mid h)$ for the forecast of hidden state and outcome, $u(y)$ for the outcome marginal, and $P_*(y)>0$ for normalized preferences. In the finite convention of Supplement 1,
 
-$$G=\mathbb E_Q[\log r(h)-\log Q(h\mid y)-\log P_*(y)].$$
+$$G=\mathbb E_Q[\log r(h)-\log Q(h\mid y)-\log P_*(y)].$$ {#eq:predictive-efe-definition}
 
 Here $Q(h\mid y)$ is the conditional **of the same forecast**, evaluated only for $u(y)>0$.
 
@@ -139,7 +139,7 @@ Here $Q(h\mid y)$ is the conditional **of the same forecast**, evaluated only fo
 
 *Proof.* Average the log conditional-to-marginal ratio over the forecast to obtain mutual information,
 
-$$I_Q(H;Y)=\sum_{y:u(y)>0}u(y)D_{\rm KL}(Q(h\mid y)\parallel r).$$
+$$I_Q(H;Y)=\sum_{y:u(y)>0}u(y)D_{\rm KL}(Q(h\mid y)\parallel r).$$ {#eq:hidden-information-gain}
 
 Substituting $Q(h\mid y)=r(h)L(y\mid h)/u(y)$ gives
 
@@ -149,7 +149,7 @@ G&=\mathbb E_u[-\log P_*(Y)]-I_Q(H;Y)\\
  &=\mathbb E_u[\log u(Y)-\log P_*(Y)]-\mathbb E_Q[\log L(Y\mid H)]\\
  &=D_{\rm KL}(u\parallel P_*)+H_Q(Y\mid H).
 \end{aligned}
-$$
+$$ {#eq:predictive-efe-decomposition}
 
 The first term in the last line is outcome risk. The second is conditional entropy (ambiguity). Replacing $Q(h\mid y)$ in the definition with another conditional $b(h\mid y)$ adds $\mathbb E_u D_{\rm KL}(Q(h\mid Y)\parallel b(h\mid Y))$ when finite. Dropping this gap would change the functional. $\square$
 
@@ -164,7 +164,7 @@ The first term in the last line is outcome risk. The second is conditional entro
 *Proof.* Including the likelihood normalizer gives
 
 $$\mathbb E_q[-\log p(o\mid h,\lambda)]=\tfrac12\log(2\pi/\lambda)+\tfrac12\lambda R,\qquad
-\frac{\partial F}{\partial\lambda}=\tfrac12(R-1/\lambda).$$
+\frac{\partial F}{\partial\lambda}=\tfrac12(R-1/\lambda).$$ {#eq:gaussian-likelihood-cost}
 
 Increasing precision locally decreases the score for $R<1/\lambda$ and increases it for $R>1/\lambda$. At equality the derivative vanishes. $\square$
 
@@ -178,13 +178,13 @@ Increasing precision locally decreases the score for $R<1/\lambda$ and increases
 
 **Definition 9.3.3** (Case and state information). Specify a joint law of the case label $C$ and hidden state $H$. Then
 
-$$I(H;C)=\sum_{c:p(c)>0}p(c)D_{\rm KL}(p(h\mid c)\parallel p(h)).$$
+$$I(H;C)=\sum_{c:p(c)>0}p(c)D_{\rm KL}(p(h\mid c)\parallel p(h)).$$ {#eq:hidden-case-information}
 
 Two separately fitted posterior distributions alone do not determine this mutual information. For example, the case probabilities must be supplied to obtain the marginal $p(h)$.
 
 **Theorem 9.3.3** (Local processing). Fix one case $c$ of positive probability. Under its conditional law, take two variables $X,Y$ and deterministic maps $f,g$. Then
 
-$$I(f(X);g(Y)\mid C=c)\leq I(X;Y\mid C=c).$$
+$$I(f(X);g(Y)\mid C=c)\leq I(X;Y\mid C=c).$$ {#eq:conditional-data-processing}
 
 *Proof.* Under this fixed law $f(X),X,Y,g(Y)$ form a Markov chain. Apply the data processing inequality at each end. Changing the conditioning event to another case can change the law and invalidates this argument. $\square$
 
@@ -196,13 +196,13 @@ Multiple dispatch provides the mathematical basis for case-specific operations.
 
 **Definition 9.4.1** (Multiple Dispatch). A multiple dispatch function $\delta$ maps an operation $\omega$, a case $C$, and arguments $\mathbf{a}$ to an implementation:
 
-$$\delta: \Omega \times \mathcal{C} \times A \rightarrow I$$
+$$\delta: \Omega \times \mathcal{C} \times A \rightarrow I$$ {#eq:dispatch-map}
 
 where $\Omega$ is the set of operations, $\mathcal{C}$ is the set of cases, $A$ is the argument space, and $I$ is the implementation space.
 
 **Theorem 9.4.1** (Dispatch Consistency). For any operation $\omega$, cases $C_1$ and $C_2$, and transformation $f: C_1 \rightarrow C_2$, the results of dispatch are consistent:
 
-$$\delta(\omega, C_2, f(\mathbf{a})) \circ f = f \circ \delta(\omega, C_1, \mathbf{a})$$
+$$\delta(\omega, C_2, f(\mathbf{a})) \circ f = f \circ \delta(\omega, C_1, \mathbf{a})$$ {#eq:dispatch-compatibility}
 
 where composition denotes sequential application.
 
@@ -214,13 +214,13 @@ Case polymorphism generalizes object-oriented polymorphism to linguistic cases.
 
 **Definition 9.4.2** (Case Polymorphism). A case-polymorphic function $\phi$ has different implementations for different cases while maintaining a consistent interface:
 
-$$\phi_C: A \rightarrow B_C$$
+$$\phi_C: A \rightarrow B_C$$ {#eq:polymorphic-map}
 
 where $A$ is the input type and $B_C$ is the case-specific output type.
 
 **Theorem 9.4.2** (Polymorphic Coherence). For a case-polymorphic function $\phi$ and transformation $f: C_1 \rightarrow C_2$, there exists a mapping $f_B: B_{C_1} \rightarrow B_{C_2}$ such that:
 
-$$\phi_{C_2} \circ f = f_B \circ \phi_{C_1}$$
+$$\phi_{C_2} \circ f = f_B \circ \phi_{C_1}$$ {#eq:polymorphic-compatibility}
 
 *Proof*: The existence of $f_B$ follows from the requirement that case transformations preserve the semantic relationships between inputs and outputs across different implementations. $\square$
 
@@ -237,7 +237,7 @@ The space of cases can be viewed as a manifold with an information-geometric str
 
 **Theorem 9.5.1** (Fisher Information Metric). The natural metric on the case manifold is the Fisher information metric:
 
-$$g_{\mu\nu}(\theta) = E_{p(x|\theta)}\left[\frac{\partial \log p(x|\theta)}{\partial \theta^\mu}\frac{\partial \log p(x|\theta)}{\partial \theta^\nu}\right]$$
+$$g_{\mu\nu}(\theta) = E_{p(x|\theta)}\left[\frac{\partial \log p(x|\theta)}{\partial \theta^\mu}\frac{\partial \log p(x|\theta)}{\partial \theta^\nu}\right]$$ {#eq:case-fisher-metric}
 
 where $\theta$ parametrizes the case and $p(x|\theta)$ is the case-conditional probability.
 
@@ -251,7 +251,7 @@ The geometry of the case manifold determines optimal transformation paths.
 
 **Theorem 9.5.2** (Minimum Free Energy Path). The geodesic path between cases $C_1$ and $C_2$ minimizes the integrated free energy change:
 
-$$\gamma^* = \arg\min_\gamma \int_0^1 \Delta F(s, o, \gamma(t))\, dt$$
+$$\gamma^* = \arg\min_\gamma \int_0^1 \Delta F(s, o, \gamma(t))\, dt$$ {#eq:case-path-objective}
 
 where $\gamma: [0, 1] \rightarrow \mathcal{M}$ is a path with $\gamma(0) = C_1$ and $\gamma(1) = C_2$.
 
@@ -291,7 +291,7 @@ Case models can be viewed through the lens of dynamical systems.
 
 **Definition 9.7.1** (Free Energy Gradient Flow). The dynamics of a case model follows the negative gradient of free energy:
 
-$$\frac{ds}{dt} = -\nabla_s F_C(s, o)$$
+$$\frac{ds}{dt} = -\nabla_s F_C(s, o)$$ {#eq:state-gradient-flow}
 
 where $s$ is the model state and $F_C$ is the case-specific free energy.
 
@@ -319,7 +319,7 @@ The computational requirements of CEREBRUM operations are case-dependent.
 
 **Theorem 9.8.1** (Transformation Complexity). The complexity of a case transformation $f: C_1 \rightarrow C_2$ is bounded by:
 
-$$\kappa(f, C_1, C_2, \pi) = O(P \cdot D)$$
+$$\kappa(f, C_1, C_2, \pi) = O(P \cdot D)$$ {#eq:case-operation-cost}
 
 where $P$ is the number of parameters and $D$ is the dimensionality of the interface.
 
@@ -331,13 +331,13 @@ Approximations are necessary for tractable implementation in complex models.
 
 **Definition 9.8.2** (Free Energy Approximation). An approximation $\tilde{F}_C$ of the true free energy $F_C$ satisfies:
 
-$$|F_C(s, o) - \tilde{F}_C(s, o)| \leq \epsilon(s, o)$$
+$$|F_C(s, o) - \tilde{F}_C(s, o)| \leq \epsilon(s, o)$$ {#eq:approximation-error}
 
 for some error bound $\epsilon$.
 
 **Theorem 9.8.2** (Approximation Impact). Using an approximation $\tilde{F}_C$ affects the gradient flow by at most:
 
-$$\|\nabla_s F_C(s, o) - \nabla_s \tilde{F}_C(s, o)\| \leq \nabla_s \epsilon(s, o)$$
+$$\|\nabla_s F_C(s, o) - \nabla_s \tilde{F}_C(s, o)\| \leq \nabla_s \epsilon(s, o)$$ {#eq:gradient-error-estimate}
 
 *Proof*: This follows directly from the properties of function approximation and gradient operations. $\square$
 
@@ -349,7 +349,7 @@ Learning in case-bearing models requires case-specific convergence analysis.
 
 **Definition 9.9.1** (Case-Specific Learning). A learning algorithm for case $C$ generates a sequence of states $\{s_t\}$ such that:
 
-$$s_{t+1} = s_t - \eta_t \nabla_s L_C(s_t, o)$$
+$$s_{t+1} = s_t - \eta_t \nabla_s L_C(s_t, o)$$ {#eq:case-descent-step}
 
 where $L_C$ is a case-specific loss function and $\eta_t$ is the learning rate.
 
@@ -366,7 +366,7 @@ Optimizing across multiple cases requires balancing case-specific objectives.
 
 **Definition 9.9.2** (Multi-Case Objective). A multi-case objective function combines case-specific objectives with weights $\alpha_C$:
 
-$$L(\{s_C\}) = \sum_{C \in \mathcal{C}} \alpha_C L_C(s_C, o)$$
+$$L(\{s_C\}) = \sum_{C \in \mathcal{C}} \alpha_C L_C(s_C, o)$$ {#eq:multi-case-loss}
 
 where $\{s_C\}$ is the collection of case-specific states.
 

@@ -29,17 +29,17 @@ Reference figures using pandoc-crossref syntax: @fig:figX. Make sure to referenc
 
 Inline equations use single dollar signs: $E = mc^2$
 
-Display equations use double dollar signs:
+Give each display a unique ID after the closing delimiter.
 
 $$
-F = D_{KL}[q(s|T(m))||p(s|m)] - \mathbb{E}_{p}[\log p(o|s,T(m))]  \tag{X}
-$$
+F(q;o) = D_{\mathrm{KL}}(q(s)\parallel p(s)) - \mathbb{E}_{q(s)}[\log p(o\mid s)].
+$$ {#eq:example-variational-fit}
 
-Reference equations by their tag number: As shown in equation (X), the free energy...
+The second term in @eq:example-variational-fit averages over the recognition law.
 
 <!-- Template Notes:
 1. Replace "Section Title" with your actual section title
 2. Start with level 2 headers (##) for main sections
 3. Use level 3 headers (###) for subsections
-4. Update figure and equation references to use the correct numbers
+4. Replace the example IDs and use those IDs for references
 5. Save the file with the appropriate numeric prefix (e.g., 9_section_title.md) -->
