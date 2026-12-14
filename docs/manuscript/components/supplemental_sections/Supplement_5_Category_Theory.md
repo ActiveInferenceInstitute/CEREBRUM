@@ -13,7 +13,7 @@ This supplement provides a rigorous mathematical foundation for the CEREBRUM fra
 
 Let $\mathbf{CaseModel}$ denote the category of case-bearing cognitive models. The objects in this category are defined as tuples:
 
-$$M = (P, S, \Theta, \mathcal{I}, \mathcal{O}, \mathcal{C})$$
+$$M = (P, S, \Theta, \mathcal{I}, \mathcal{O}, \mathcal{C})$$ {#eq:case-model-object}
 
 Where:
 - $P$ represents the parametric structure
@@ -40,11 +40,11 @@ Morphisms satisfy the compositional property that for any three models $M_1$, $M
 
 Each case transformation can be formalized as an endofunctor on the category $\mathbf{CaseModel}$:
 
-$$F_{\text{CASE}}: \mathbf{CaseModel} \rightarrow \mathbf{CaseModel}$$
+$$F_{\text{CASE}}: \mathbf{CaseModel} \rightarrow \mathbf{CaseModel}$$ {#eq:case-endofunctor}
 
 For example, the nominative functor $F_{\text{NOM}}$ transforms any model into its nominative form:
 
-$$F_{\text{NOM}}(M) = (P, S, \Theta, \mathcal{I}', \mathcal{O}', \text{NOM})$$
+$$F_{\text{NOM}}(M) = (P, S, \Theta, \mathcal{I}', \mathcal{O}', \text{NOM})$$ {#eq:nominative-functor}
 
 Where $\mathcal{I}'$ and $\mathcal{O}'$ are modified to prioritize prediction generation interfaces.
 
@@ -52,7 +52,7 @@ Where $\mathcal{I}'$ and $\mathcal{O}'$ are modified to prioritize prediction ge
 
 The relationships between different case functors can be represented as natural transformations. For any two case functors $F_{\text{CASE}_1}$ and $F_{\text{CASE}_2}$, a natural transformation:
 
-$$\eta: F_{\text{CASE}_1} \Rightarrow F_{\text{CASE}_2}$$
+$$\eta: F_{\text{CASE}_1} \Rightarrow F_{\text{CASE}_2}$$ {#eq:case-natural-transformation}
 
 Consists of a family of morphisms $\{\eta_M: F_{\text{CASE}_1}(M) \rightarrow F_{\text{CASE}_2}(M)\}_{M \in \mathbf{CaseModel}}$ satisfying naturality conditions.
 
@@ -104,7 +104,7 @@ This allows us to formalize how multiple case-bearing models can be combined whi
 
 The composition operation $\otimes: \mathbf{CaseModel} \times \mathbf{CaseModel} \rightarrow \mathbf{CaseModel}$ is a bifunctor, satisfying:
 
-$$(f_1 \otimes f_2) \circ (g_1 \otimes g_2) = (f_1 \circ g_1) \otimes (f_2 \circ g_2)$$
+$$(f_1 \otimes f_2) \circ (g_1 \otimes g_2) = (f_1 \circ g_1) \otimes (f_2 \circ g_2)$$ {#eq:tensor-interchange}
 
 For any morphisms $f_1, g_1, f_2, g_2$ where the compositions are defined.
 
@@ -114,7 +114,7 @@ For any morphisms $f_1, g_1, f_2, g_2$ where the compositions are defined.
 
 For each case transformation functor $F_{\text{CASE}}$, we can define a free energy functional:
 
-$$\mathcal{F}_{\text{CASE}}: \mathbf{CaseModel} \rightarrow \mathbb{R}$$
+$$\mathcal{F}_{\text{CASE}}: \mathbf{CaseModel} \rightarrow \mathbb{R}$$ {#eq:case-energy-map}
 
 That assigns a real-valued free energy to each model in its transformed state.
 
@@ -122,11 +122,11 @@ That assigns a real-valued free energy to each model in its transformed state.
 
 The process of free energy minimization can be formalized as finding a natural transformation:
 
-$$\eta_{\text{opt}}: F_{\text{INIT}} \Rightarrow F_{\text{OPT}}$$
+$$\eta_{\text{opt}}: F_{\text{INIT}} \Rightarrow F_{\text{OPT}}$$ {#eq:optimization-transformation}
 
 Such that for each model $M$:
 
-$$\mathcal{F}_{\text{CASE}}(F_{\text{OPT}}(M)) \leq \mathcal{F}_{\text{CASE}}(F_{\text{INIT}}(M))$$
+$$\mathcal{F}_{\text{CASE}}(F_{\text{OPT}}(M)) \leq \mathcal{F}_{\text{CASE}}(F_{\text{INIT}}(M))$$ {#eq:optimization-energy-order}
 
 This represents the optimization of case transformations through variational processes.
 
@@ -136,13 +136,13 @@ This represents the optimization of case transformations through variational pro
 
 To formally represent the probabilistic nature of model updates in CEREBRUM, we define a Kleisli category $\mathbf{Kl}(T)$ where $T$ is a monad representing probability distributions:
 
-$$T(M) = \{\text{probability distributions over } M\}$$
+$$T(M) = \{\text{probability distributions over } M\}$$ {#eq:distribution-object}
 
 ## 5.19 Bayesian Updates as Kleisli Morphisms
 
 Bayesian updates in case-bearing models can be represented as morphisms in the Kleisli category:
 
-$$f: M \rightarrow T(N)$$
+$$f: M \rightarrow T(N)$$ {#eq:kleisli-update}
 
 These morphisms capture the stochastic nature of belief updates in Active Inference models.
 
@@ -152,7 +152,7 @@ These morphisms capture the stochastic nature of belief updates in Active Infere
 
 The different alignment systems described in @fig:fig9 can be formalized using adjoint functors:
 
-$$F: \mathbf{CaseModel}_{\text{Nom-Acc}} \rightleftarrows \mathbf{CaseModel}_{\text{Erg-Abs}}: G$$
+$$F: \mathbf{CaseModel}_{\text{Nom-Acc}} \rightleftarrows \mathbf{CaseModel}_{\text{Erg-Abs}}: G$$ {#eq:alignment-functors}
 
 Where $F$ and $G$ form an adjunction, with $F \dashv G$.
 
