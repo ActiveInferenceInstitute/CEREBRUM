@@ -8,7 +8,7 @@ date: "Version 1.5.0 (2025-04-16)"
 institute: "Active Inference Institute"
 email: "<daniel@activeinference.institute>"
 orcid: "0000-0001-6232-9096"
-license: "CC BY-NC-ND 4.0"
+license: "CC BY 4.0"
 doi: "10.5281/zenodo.15170907"
 url: "<https://zenodo.org/records/15231156>"
 abstract-title: "Abstract"
@@ -25,5 +25,5 @@ abstract: "This paper introduces the Case-Enabled Reasoning Engine with Bayesian
 **ORCID:** 0000-0001-6232-9096  
 **DOI:** 10.5281/zenodo.15170907  
 **URL:** <https://zenodo.org/records/15231156>  
-**License:** CC BY-NC-ND 4.0  
+**License:** CC BY 4.0  
 </div>
