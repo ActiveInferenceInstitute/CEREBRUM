@@ -18,13 +18,13 @@ You can reference figures from the main text: @fig:figY, or include supplement-s
 
 ## X.3 Mathematical Derivations
 
-Mathematical content can be included:
+Choose a stable ID unique across all chapters and supplements.
 
 $$
-\text{Equation} = \text{detailed mathematical derivation}  \tag{SX.1}
-$$
+H(Y\mid S)=\sum_s p(s) H(Y\mid S=s).
+$$ {#eq:example-conditional-entropy}
 
-Equations in supplements typically have their own numbering scheme (SX.1, SX.2, etc.) to distinguish them from main text equations.
+The weights in @eq:example-conditional-entropy are the state probabilities.
 
 ## X.4 Implementation Details
 

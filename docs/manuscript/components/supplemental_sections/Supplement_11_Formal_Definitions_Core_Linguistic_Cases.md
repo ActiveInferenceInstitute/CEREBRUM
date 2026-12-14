@@ -21,15 +21,15 @@ Prediction generation, model source, primary generative process.
 ### 11.2.3 Formal Definition
 A model $M$ in nominative case [NOM] is characterized by the following free energy formulation:
 
-$$F_{NOM}[q] = D_{KL}[q(s) || p(s)] - \alpha_{NOM} \cdot E_q[\log p(o|s)]$$
+$$F_{NOM}[q] = D_{KL}[q(s) || p(s)] - \alpha_{NOM} \cdot E_q[\log p(o|s)]$$ {#eq:nominative-objective}
 
 With precision weighting that emphasizes generative accuracy:
 
-$$\alpha_{NOM} > 1$$
+$$\alpha_{NOM} > 1$$ {#eq:nominative-weight-condition}
 
 The message passing operations prioritize forward prediction over belief updates:
 
-$$\nabla_q F_{NOM} \approx -\alpha_{NOM} \cdot \nabla_q E_q[\log p(o|s)] + \nabla_q D_{KL}[q(s) || p(s)]$$
+$$\nabla_q F_{NOM} \approx -\alpha_{NOM} \cdot \nabla_q E_q[\log p(o|s)] + \nabla_q D_{KL}[q(s) || p(s)]$$ {#eq:nominative-gradient}
 
 ### 11.2.4 Expected Input/Output Signature
 - **Input:** Context information, cues for prediction generation
@@ -59,15 +59,15 @@ Receiving updates, target of belief revision, state modification recipient.
 ### 11.3.3 Formal Definition
 A model $M$ in accusative case [ACC] is characterized by the following free energy formulation:
 
-$$F_{ACC}[q] = \beta_{ACC} \cdot D_{KL}[q(s) || p(s)] - E_q[\log p(o|s)]$$
+$$F_{ACC}[q] = \beta_{ACC} \cdot D_{KL}[q(s) || p(s)] - E_q[\log p(o|s)]$$ {#eq:accusative-objective}
 
 With precision weighting that emphasizes efficient belief updates:
 
-$$\beta_{ACC} < 1$$
+$$\beta_{ACC} < 1$$ {#eq:accusative-weight-condition}
 
 The message passing operations prioritize rapid belief updating based on new information:
 
-$$\nabla_q F_{ACC} \approx -\nabla_q E_q[\log p(o|s)] + \beta_{ACC} \cdot \nabla_q D_{KL}[q(s) || p(s)]$$
+$$\nabla_q F_{ACC} \approx -\nabla_q E_q[\log p(o|s)] + \beta_{ACC} \cdot \nabla_q D_{KL}[q(s) || p(s)]$$ {#eq:accusative-gradient}
 
 ### 11.3.4 Expected Input/Output Signature
 - **Input:** Direct updates, modification signals, belief revision information
@@ -97,15 +97,15 @@ Relationship representation, context provision, parameter source, hierarchical l
 ### 11.4.3 Formal Definition
 A model $M$ in genitive case [GEN] is characterized by the following free energy formulation:
 
-$$F_{GEN}[q] = D_{KL}[q(s, r) || p(s, r)] - E_q[\log p(o|s, r)]$$
+$$F_{GEN}[q] = D_{KL}[q(s, r) || p(s, r)] - E_q[\log p(o|s, r)]$$ {#eq:genitive-objective}
 
 Where $r$ represents explicit relationship parameters linking the model to other entities. The GEN-specific message passing emphasizes relationship maintenance:
 
-$$\nabla_r F_{GEN} = \nabla_r D_{KL}[q(s, r) || p(s, r)] - \nabla_r E_q[\log p(o|s, r)]$$
+$$\nabla_r F_{GEN} = \nabla_r D_{KL}[q(s, r) || p(s, r)] - \nabla_r E_q[\log p(o|s, r)]$$ {#eq:genitive-gradient}
 
 With high precision assigned to relationship parameters:
 
-$$\pi_{GEN}(r) > \pi_{GEN}(s)$$
+$$\pi_{GEN}(r) > \pi_{GEN}(s)$$ {#eq:genitive-precision}
 
 ### 11.4.4 Expected Input/Output Signature
 - **Input:** Relationship queries, context requests, parameter requests
@@ -135,15 +135,15 @@ Information destination, indirect update recipient, interaction goal, routing en
 ### 11.5.3 Formal Definition
 A model $M$ in dative case [DAT] is characterized by the following free energy formulation:
 
-$$F_{DAT}[q] = D_{KL}[q(s, g) || p(s, g)] - E_q[\log p(o|s, g)]$$
+$$F_{DAT}[q] = D_{KL}[q(s, g) || p(s, g)] - E_q[\log p(o|s, g)]$$ {#eq:dative-objective}
 
 Where $g$ represents goal parameters that shape how information is received and processed. The precision weighting balances state updates against goal alignment:
 
-$$\pi_{DAT}(g) \approx \pi_{DAT}(s)$$
+$$\pi_{DAT}(g) \approx \pi_{DAT}(s)$$ {#eq:dative-precision}
 
 The update equations specifically incorporate goal-directed processing:
 
-$$\nabla_q F_{DAT} = \nabla_q D_{KL}[q(s, g) || p(s, g)] - \nabla_q E_q[\log p(o|s, g)]$$
+$$\nabla_q F_{DAT} = \nabla_q D_{KL}[q(s, g) || p(s, g)] - \nabla_q E_q[\log p(o|s, g)]$$ {#eq:dative-gradient}
 
 ### 11.5.4 Expected Input/Output Signature
 - **Input:** Indirect updates, goal-relevant information, mediated signals
@@ -173,15 +173,15 @@ Transformation application, function execution, process implementation, policy e
 ### 11.6.3 Formal Definition
 A model $M$ in instrumental case [INS] is characterized by the following free energy formulation:
 
-$$F_{INS}[q] = D_{KL}[q(s, a) || p(s, a)] - E_q[\log p(o|s, a)]$$
+$$F_{INS}[q] = D_{KL}[q(s, a) || p(s, a)] - E_q[\log p(o|s, a)]$$ {#eq:instrumental-objective}
 
 Where $a$ represents action or transformation parameters. The precision weighting emphasizes effective action execution:
 
-$$\pi_{INS}(a) > \pi_{INS}(s)$$
+$$\pi_{INS}(a) > \pi_{INS}(s)$$ {#eq:instrumental-precision}
 
 The gradient includes specific action-optimization terms:
 
-$$\nabla_a F_{INS} = \nabla_a D_{KL}[q(s, a) || p(s, a)] - \nabla_a E_q[\log p(o|s, a)]$$
+$$\nabla_a F_{INS} = \nabla_a D_{KL}[q(s, a) || p(s, a)] - \nabla_a E_q[\log p(o|s, a)]$$ {#eq:instrumental-gradient}
 
 ### 11.6.4 Expected Input/Output Signature
 - **Input:** Function arguments, transformation specifications, process inputs
@@ -211,15 +211,15 @@ Context provision, environment representation, state container, reference frame.
 ### 11.7.3 Formal Definition
 A model $M$ in locative case [LOC] is characterized by the following free energy formulation:
 
-$$F_{LOC}[q] = D_{KL}[q(s, e) || p(s, e)] - E_q[\log p(o|s, e)]$$
+$$F_{LOC}[q] = D_{KL}[q(s, e) || p(s, e)] - E_q[\log p(o|s, e)]$$ {#eq:locative-objective}
 
 Where $e$ represents environmental or contextual parameters. The precision weighting emphasizes contextual stability:
 
-$$\pi_{LOC}(e) > \pi_{LOC}(s)$$
+$$\pi_{LOC}(e) > \pi_{LOC}(s)$$ {#eq:locative-precision}
 
 The update equations prioritize context maintenance:
 
-$$\nabla_e F_{LOC} = \nabla_e D_{KL}[q(s, e) || p(s, e)] - \nabla_e E_q[\log p(o|s, e)]$$
+$$\nabla_e F_{LOC} = \nabla_e D_{KL}[q(s, e) || p(s, e)] - \nabla_e E_q[\log p(o|s, e)]$$ {#eq:locative-gradient}
 
 ### 11.7.4 Expected Input/Output Signature
 - **Input:** Context queries, environmental parameter requests, situational information requests
@@ -249,15 +249,15 @@ Information origin, causal source, initialization provider, trigger point.
 ### 11.8.3 Formal Definition
 A model $M$ in ablative case [ABL] is characterized by the following free energy formulation:
 
-$$F_{ABL}[q] = D_{KL}[q(s, o) || p(s, o)] - E_q[\log p(o'|s, o)]$$
+$$F_{ABL}[q] = D_{KL}[q(s, o) || p(s, o)] - E_q[\log p(o'|s, o)]$$ {#eq:ablative-objective}
 
 Where $o$ represents origin parameters and $o'$ represents downstream observations. The precision weighting emphasizes source accuracy:
 
-$$\pi_{ABL}(o) > \pi_{ABL}(s)$$
+$$\pi_{ABL}(o) > \pi_{ABL}(s)$$ {#eq:ablative-precision}
 
 The source-specific gradient focuses on causal origin representation:
 
-$$\nabla_o F_{ABL} = \nabla_o D_{KL}[q(s, o) || p(s, o)] - \nabla_o E_q[\log p(o'|s, o)]$$
+$$\nabla_o F_{ABL} = \nabla_o D_{KL}[q(s, o) || p(s, o)] - \nabla_o E_q[\log p(o'|s, o)]$$ {#eq:ablative-gradient}
 
 ### 11.8.4 Expected Input/Output Signature
 - **Input:** Triggering signals, initialization requests, source queries
@@ -287,15 +287,15 @@ Interface activation, attention target, communication endpoint, selective listen
 ### 11.9.3 Formal Definition
 A model $M$ in vocative case [VOC] is characterized by the following free energy formulation:
 
-$$F_{VOC}[q] = D_{KL}[q(s, c) || p(s, c)] - E_q[\log p(o|s, c)]$$
+$$F_{VOC}[q] = D_{KL}[q(s, c) || p(s, c)] - E_q[\log p(o|s, c)]$$ {#eq:vocative-objective}
 
 Where $c$ represents communication or attention parameters. The precision weighting emphasizes selective attention:
 
-$$\pi_{VOC}(c) > \pi_{VOC}(s)$$
+$$\pi_{VOC}(c) > \pi_{VOC}(s)$$ {#eq:vocative-precision}
 
 The attention-specific update equations highlight selective information processing:
 
-$$\nabla_c F_{VOC} = \nabla_c D_{KL}[q(s, c) || p(s, c)] - \nabla_c E_q[\log p(o|s, c)]$$
+$$\nabla_c F_{VOC} = \nabla_c D_{KL}[q(s, c) || p(s, c)] - \nabla_c E_q[\log p(o|s, c)]$$ {#eq:vocative-gradient}
 
 ### 11.9.4 Expected Input/Output Signature
 - **Input:** Attention signals, activation cues, addressing patterns
@@ -370,15 +370,15 @@ Active transformer, causative agent, high-impact state modifier, direct interven
 ### 11.11.3 Formal Definition
 A model $M$ in ergative case [ERG] is characterized by the following free energy formulation:
 
-$$F_{ERG}[q] = D_{KL}[q(s, i) || p(s, i)] - \gamma_{ERG} \cdot E_q[\log p(o|s, i)]$$
+$$F_{ERG}[q] = D_{KL}[q(s, i) || p(s, i)] - \gamma_{ERG} \cdot E_q[\log p(o|s, i)]$$ {#eq:ergative-objective}
 
 Where $i$ represents intervention parameters that directly cause state changes. The precision weighting emphasizes intervention efficacy:
 
-$$\gamma_{ERG} > 1.5$$
+$$\gamma_{ERG} > 1.5$$ {#eq:ergative-weight-condition}
 
 The intervention-specific gradient emphasizes causal impact:
 
-$$\nabla_i F_{ERG} = \nabla_i D_{KL}[q(s, i) || p(s, i)] - \gamma_{ERG} \cdot \nabla_i E_q[\log p(o|s, i)]$$
+$$\nabla_i F_{ERG} = \nabla_i D_{KL}[q(s, i) || p(s, i)] - \gamma_{ERG} \cdot \nabla_i E_q[\log p(o|s, i)]$$ {#eq:ergative-gradient}
 
 ### 11.11.4 Expected Input/Output Signature
 - **Input:** Causal triggers, intervention specifications, impact objectives
@@ -408,15 +408,15 @@ Goal state representation, target configuration, convergence point, attractor st
 ### 11.12.3 Formal Definition
 A model $M$ in allative case [ALL] is characterized by the following free energy formulation:
 
-$$F_{ALL}[q] = D_{KL}[q(s, d) || p(s, d)] - E_q[\log p(o|s, d)]$$
+$$F_{ALL}[q] = D_{KL}[q(s, d) || p(s, d)] - E_q[\log p(o|s, d)]$$ {#eq:allative-objective}
 
 Where $d$ represents destination or target state parameters. The precision weighting emphasizes goal stability:
 
-$$\pi_{ALL}(d) > \pi_{ALL}(s)$$
+$$\pi_{ALL}(d) > \pi_{ALL}(s)$$ {#eq:allative-precision}
 
 The goal-specific gradient emphasizes attractor dynamics:
 
-$$\nabla_d F_{ALL} = \nabla_d D_{KL}[q(s, d) || p(s, d)] - \nabla_d E_q[\log p(o|s, d)]$$
+$$\nabla_d F_{ALL} = \nabla_d D_{KL}[q(s, d) || p(s, d)] - \nabla_d E_q[\log p(o|s, d)]$$ {#eq:allative-gradient}
 
 ### 11.12.4 Expected Input/Output Signature
 - **Input:** Target queries, goal state parameters, convergence criteria
@@ -446,15 +446,15 @@ Co-processing, collaborative computation, parallel operation, mutual constraint.
 ### 11.13.3 Formal Definition
 A model $M$ in comitative case [COM] is characterized by the following free energy formulation:
 
-$$F_{COM}[q] = D_{KL}[q(s, p) || p(s, p)] - E_q[\log p(o|s, p)]$$
+$$F_{COM}[q] = D_{KL}[q(s, p) || p(s, p)] - E_q[\log p(o|s, p)]$$ {#eq:comitative-objective}
 
 Where $p$ represents partnership or collaboration parameters. The precision weighting emphasizes coordination:
 
-$$\pi_{COM}(p) \approx \pi_{COM}(s)$$
+$$\pi_{COM}(p) \approx \pi_{COM}(s)$$ {#eq:comitative-precision}
 
 The collaboration-specific gradient emphasizes mutual adjustment:
 
-$$\nabla_p F_{COM} = \nabla_p D_{KL}[q(s, p) || p(s, p)] - \nabla_p E_q[\log p(o|s, p)]$$
+$$\nabla_p F_{COM} = \nabla_p D_{KL}[q(s, p) || p(s, p)] - \nabla_p E_q[\log p(o|s, p)]$$ {#eq:comitative-gradient}
 
 ### 11.13.4 Expected Input/Output Signature
 - **Input:** Coordination signals, collaboration requests, synchronization cues
@@ -522,25 +522,25 @@ Case compositions in CEREBRUM follow several key principles:
 
 1. **Dominance Hierarchies**: When a model participates in multiple case relationships, case dominance determines which free energy formulation takes precedence:
    
-   $$F_{combined}[q] = \omega_1 F_{case1}[q] + \omega_2 F_{case2}[q]$$
+   $$F_{combined}[q] = \omega_1 F_{case1}[q] + \omega_2 F_{case2}[q]$$ {#eq:combined-case-objective}
    
    Where $\omega_1$ and $\omega_2$ are dominance weights satisfying $\omega_1 + \omega_2 = 1$.
 
 2. **Context-Sensitive Case Assignments**: Models may shift their case assignments based on computational context:
    
-   $$P(Case_i | Context_j) = \frac{exp(\psi_{i,j})}{\sum_k exp(\psi_{k,j})}$$
+   $$P(Case_i | Context_j) = \frac{exp(\psi_{i,j})}{\sum_k exp(\psi_{k,j})}$$ {#eq:contextual-case-softmax}
    
    Where $\psi_{i,j}$ represents the compatibility between Case $i$ and Context $j$.
 
 3. **Recursive Case Structures**: Case assignments can be nested, with a model-in-case containing sub-models with their own case assignments:
    
-   $$F_{outer:inner}[q] = F_{outer}[q_{outer}] + \lambda \cdot F_{inner}[q_{inner}|q_{outer}]$$
+   $$F_{outer:inner}[q] = F_{outer}[q_{outer}] + \lambda \cdot F_{inner}[q_{inner}|q_{outer}]$$ {#eq:nested-case-objective}
    
    Where $\lambda$ represents the coupling strength between hierarchical levels.
 
 4. **Case Inheritance**: Sub-models may inherit case properties from parent models, creating consistent computational patterns:
    
-   $$P(Case_{child} = c | Case_{parent} = p) = I(c,p)$$
+   $$P(Case_{child} = c | Case_{parent} = p) = I(c,p)$$ {#eq:child-case-inheritance}
    
    Where $I(c,p)$ is the inheritance matrix specifying case transition probabilities.
 
@@ -552,7 +552,7 @@ Several case composition patterns are particularly important in CEREBRUM archite
 
 The NOM-GEN composition creates generative models that maintain explicit relationship representations:
 
-$$F_{NOM-GEN}[q] = D_{KL}[q(s,r) || p(s,r)] - \alpha_{NOM} \cdot E_q[\log p(o|s,r)]$$
+$$F_{NOM-GEN}[q] = D_{KL}[q(s,r) || p(s,r)] - \alpha_{NOM} \cdot E_q[\log p(o|s,r)]$$ {#eq:nominative-genitive-objective}
 
 This pattern is essential for generative models operating within structured relationship networks.
 
@@ -560,7 +560,7 @@ This pattern is essential for generative models operating within structured rela
 
 The ACC-COM composition creates collaborative update structures that coordinate belief revisions across multiple models:
 
-$$F_{ACC-COM}[q] = \beta_{ACC} \cdot D_{KL}[q(s,p) || p(s,p)] - E_q[\log p(o|s,p)]$$
+$$F_{ACC-COM}[q] = \beta_{ACC} \cdot D_{KL}[q(s,p) || p(s,p)] - E_q[\log p(o|s,p)]$$ {#eq:accusative-comitative-objective}
 
 This pattern enables coordinated learning across model ensembles.
 
@@ -568,7 +568,7 @@ This pattern enables coordinated learning across model ensembles.
 
 The DAT-ALL composition creates goal-directed recipient structures that balance current reception with target state representation:
 
-$$F_{DAT-ALL}[q] = D_{KL}[q(s,g,d) || p(s,g,d)] - E_q[\log p(o|s,g,d)]$$
+$$F_{DAT-ALL}[q] = D_{KL}[q(s,g,d) || p(s,g,d)] - E_q[\log p(o|s,g,d)]$$ {#eq:dative-allative-objective}
 
 This pattern is crucial for models that serve as waypoints in goal-directed information flows.
 
@@ -576,7 +576,7 @@ This pattern is crucial for models that serve as waypoints in goal-directed info
 
 The INS-ERG composition creates high-impact transformation agents that combine process implementation with direct causal intervention:
 
-$$F_{INS-ERG}[q] = D_{KL}[q(s,a,i) || p(s,a,i)] - \gamma_{ERG} \cdot E_q[\log p(o|s,a,i)]$$
+$$F_{INS-ERG}[q] = D_{KL}[q(s,a,i) || p(s,a,i)] - \gamma_{ERG} \cdot E_q[\log p(o|s,a,i)]$$ {#eq:instrumental-ergative-objective}
 
 This pattern enables precise, high-efficacy transformations in complex processing pipelines.
 
@@ -588,16 +588,16 @@ Implementing case compositions requires specialized architectural components:
 
 2. **Multi-Case Optimizers**: Gradient-based optimization processes that balance multiple free energy objectives:
    
-   $$\nabla_q F_{combined} = \omega_1 \nabla_q F_{case1} + \omega_2 \nabla_q F_{case2}$$
+   $$\nabla_q F_{combined} = \omega_1 \nabla_q F_{case1} + \omega_2 \nabla_q F_{case2}$$ {#eq:combined-case-gradient}
 
 3. **Case Transition Controllers**: Mechanisms that manage smooth transitions between dominant case assignments:
    
-   $$\omega_i(t+1) = \omega_i(t) + \eta \cdot \nabla_{\omega} F_{combined}$$
+   $$\omega_i(t+1) = \omega_i(t) + \eta \cdot \nabla_{\omega} F_{combined}$$ {#eq:case-weight-update}
 
 4. **Hierarchical Message Passing**: Schemes that coordinate information flow across multiple levels of nested case structures:
    
-   $$m_{upper \to lower} = f_{down}(q_{upper})$$
-   $$m_{lower \to upper} = f_{up}(q_{lower})$$
+   $$m_{upper \to lower} = f_{down}(q_{upper})$$ {#eq:downward-message}
+   $$m_{lower \to upper} = f_{up}(q_{lower})$$ {#eq:upward-message}
 
 ### 11.15.4 Computational Benefits of Case Composition
 
@@ -644,7 +644,7 @@ CEREBRUM's extended case system incorporates insights from non-IE language famil
 
 The ERG case in CEREBRUM draws inspiration from ergative-absolutive languages like Basque, Georgian, and many Australian aboriginal languages:
 
-$$F_{ERG}[q] = D_{KL}[q(s, i) || p(s, i)] - \gamma_{ERG} \cdot E_q[\log p(o|s, i)]$$
+$$F_{ERG}[q] = D_{KL}[q(s, i) || p(s, i)] - \gamma_{ERG} \cdot E_q[\log p(o|s, i)]$$ {#eq:ergative-example}
 
 Computational parallels include:
 - High-impact causal intervention similar to ergative case marking transitive agents
@@ -681,11 +681,11 @@ Cross-linguistic research reveals case patterns that appear to be computational 
 
 1. **Markedness Asymmetry**: Across languages, subject/agent roles (NOM/ERG) are often unmarked or minimally marked, while object/patient roles receive more explicit marking. CEREBRUM's precision weighting follows this pattern:
 
-   $$\alpha_{NOM} > 1 \text{ (enhancing prediction)} \quad \text{vs.} \quad \beta_{ACC} < 1 \text{ (reducing complexity cost)}$$
+   $$\alpha_{NOM} > 1 \text{ (enhancing prediction)} \quad \text{vs.} \quad \beta_{ACC} < 1 \text{ (reducing complexity cost)}$$ {#eq:nominative-accusative-contrast}
 
 2. **Animacy Hierarchies**: Languages often treat cases differently based on animacy. CEREBRUM's context-sensitive case assignment parallels this:
 
-   $$P(Case_i | Context_j) = \frac{exp(\psi_{i,j})}{\sum_k exp(\psi_{k,j})}$$
+   $$P(Case_i | Context_j) = \frac{exp(\psi_{i,j})}{\sum_k exp(\psi_{k,j})}$$ {#eq:contextual-selection-example}
 
 3. **Semantic Role Universality**: Despite surface differences, core semantic roles (agent, patient, instrument, location, etc.) appear across all language families, validating CEREBRUM's case-based computational abstractions.
 
