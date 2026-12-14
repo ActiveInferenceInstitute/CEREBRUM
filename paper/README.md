@@ -2,7 +2,10 @@
 
 The canonical authoring sources and template PDF build live in [docs/manuscript](../docs/manuscript/README.md). This guide describes the historical assembler, which reads the same manuscript components and preserves the existing output paths.
 
-This document provides guidelines for maintaining consistency in the CEREBRUM paper's structure, formatting, and component integration.
+Build in a disposable checkout. The assembler replaces files in `paper/output/`,
+including tracked historical exports. Keep those exports out of source-only changes.
+The [manuscript guide](../docs/manuscript/README.md) describes the canonical PDF
+and the equation conventions shared by both builds.
 
 ## Directory Structure
 
@@ -27,11 +30,14 @@ paper/
 │       ├── Figure_template.md
 │       ├── Section_template.md
 │       ├── Supplement_template.md
-│       └── metadata_header.tex # LaTeX header for metadata (used by Pandoc)
+│       ├── mathml.lua          # HTML math typography
+│       ├── reader.html         # HTML reading and focus styles
+│       └── metadata_header.tex # Historical example, unused by the assembler
 └── output/                    # Generated files
     ├── assembled_paper.md     # Combined markdown (processed)
     ├── assembled_paper.html   # HTML version (with ToC)
     ├── assembled_paper.pdf    # PDF version (with ToC, via XeLaTeX)
+    ├── cover.png              # Same cover as the canonical PDF
     ├── Figure_1.png           # Rendered figures
     └── ...                    # e.g., Figure_2.png, etc.
 ```
@@ -54,7 +60,7 @@ The script performs the following steps:
     *   Maps figure references (like `{#fig:figX}`) to their sequential appearance order in the combined document.
     *   Processes the content of each component file:
         *   Replaces simple references like `@fig:figX` with `Figure Y` (where Y is the sequential number).
-        *   Replaces Pandoc-style figure tags like `![Alt text](../../../../paper/output/Figure_X.png){#fig:figY}` with `![Figure Y. Caption text.](../../../../paper/output/Figure_X.png)`, using the sequential number (Y) and the caption extracted from `Figure_X.md`.
+        *   Replaces Pandoc-style figure tags like `![Alt text](../../../../paper/output/Figure_X.png){#fig:figY}` with `![Figure Y. Caption text.](Figure_X.png)`, using the sequential number (Y) and the caption extracted from `Figure_X.md`.
     *   Combines the processed main text and supplemental sections (adding page breaks between supplements) into `paper/output/assembled_paper.md`.
 3.  **Convert to HTML**: Uses Pandoc to convert `assembled_paper.md` to `paper/output/assembled_paper.html`, adding a table of contents (`--toc`).
 4.  **Convert to PDF**: Uses Pandoc with the XeLaTeX engine (`--pdf-engine=xelatex`) to convert `assembled_paper.md` to `paper/output/assembled_paper.pdf`, also adding a table of contents (`--toc`).
@@ -71,7 +77,7 @@ To build the paper, you need:
 
 - Python 3 (with standard libraries like `os`, `glob`, `re`, `logging`)
 - Node.js with Mermaid CLI (`@mermaid-js/mermaid-cli` `12.x`, pinned in the repository-root `package.json`; run `npm install` there and put `node_modules/.bin` on `PATH` so `mmdc` resolves, or install the package globally)
-- Pandoc
+- Pandoc and a compatible `pandoc-crossref` on `PATH`. The HTML build uses `--math-method=mathml`. The tested pair is Pandoc 3.14 and pandoc-crossref 0.3.26.
 - XeLaTeX (a LaTeX distribution like TeX Live or MiKTeX is required for PDF generation)
 
 ### Building the Paper (Command Summary)
@@ -81,7 +87,7 @@ To build the paper, you need:
 python3 paper/assemble_paper.py
 ```
 
-The script will log its progress to the console. Check the `paper/output/` directory for the final `assembled_paper.html` and `assembled_paper.pdf` files.
+Keep the HTML, cover and figure PNGs together when moving the result. The script logs progress to the console. Check the `paper/output/` directory for the final `assembled_paper.html` and `assembled_paper.pdf` files.
 
 ## Component Naming Conventions
 
@@ -148,7 +154,7 @@ During the build process (`assemble_paper.py`):
 2.  It determines the *sequential order* of all figure placement tags (`{#fig:...}`) throughout the document. Let's call the sequence number `S`.
 3.  It extracts the caption text from the corresponding `docs/manuscript/components/figures/Figure_X.md` file.
 4.  It replaces the in-text reference `@fig:figY` with `Figure S`.
-5.  It replaces the figure placement tag `![...](../../../../paper/output/Figure_X.png){#fig:figY}` with the final Pandoc image syntax: `![Figure S. Caption text.](../../../../paper/output/Figure_X.png)`.
+5.  It replaces the figure placement tag `![...](../../../../paper/output/Figure_X.png){#fig:figY}` with the final Pandoc image syntax: `![Figure S. Caption text.](Figure_X.png)`.
 
 **Key points:**
 - Use the correct `Figure_X.png` filename in the placement tag.
@@ -183,57 +189,37 @@ Format tables using standard Markdown table syntax:
 
 ## Equations and Math
 
-Use LaTeX syntax for equations:
-
-- Inline math: `$E = mc^2$`
-- Display math: 
-  ```
-  $$
-  F = D_{KL}[q(s|T(m))||p(s|m)] - \mathbb{E}_{p}[\log p(o|s,T(m))]
-  $$
-  ```
-- For numbered equations, use the `\tag{}` command:
-  ```
-  $$
-  F = D_{KL}[q(s|T(m))||p(s|m)] - \mathbb{E}_{p}[\log p(o|s,T(m))]  \tag{1}
-  $$
-  ```
+Inline math uses single dollar signs. Give each display a stable ID as in
+the [equation guide](../docs/manuscript/README.md). Both formats process the
+whole work through `pandoc-crossref` before `citeproc`, so the same ID resolves
+across supplements. Do not type the number into the formula or the prose.
 
 ## Cross-References
 
 - Figures: `@fig:figX` (e.g., `@fig:fig1`)
-- Equations: Can be referenced by their tag number: "As shown in equation (1)"
+- Equations: Use `@eq:case-vfe-decomposition` to link to the first variational identity.
 - Sections: No automatic numbering; reference by name
 
-## Assembly Process
+## Checking the rendered publication
 
-The paper is assembled by the `assemble_paper.py` script, which orchestrates the following:
+The assembler uses the existing `1_title_page.md` position for a new title
+block from [the shared configuration](../docs/manuscript/config.yaml).
+The archived title text stays in the source tree. Author and affiliation
+are separate. The cover precedes the contents and does not consume a figure
+number. Each body figure keeps the caption assembled from its source.
 
-1.  **Mermaid Rendering**: Converts `.md` files containing Mermaid code in `components/figures/` into `.png` images in the `output/` directory.
-2.  **Component Collection**: Gathers main text (`components/main_text/`) and supplemental (`components/supplemental_sections/`) markdown files.
-3.  **Figure Processing**:
-    *   Extracts captions from `components/figures/Figure_*.md` files.
-    *   Determines the sequential order of figure references (`{#fig:...}`) across all components.
-    *   Rewrites figure references (`@fig:...`) and placement tags (`![...]...{#fig:...}`) in the component text to use sequential numbering and include the extracted captions.
-4.  **Markdown Concatenation**: Combines the processed markdown content from main text and supplements (adding page breaks before/between supplements) into a single `output/assembled_paper.md` file.
-5.  **Output Conversion**: Uses Pandoc to convert the `assembled_paper.md` into:
-    *   `output/assembled_paper.html` (with Table of Contents)
-    *   `output/assembled_paper.pdf` (using XeLaTeX, with Table of Contents)
+The HTML reader uses native MathML. The [writer filter](templates/mathml.lua)
+translates the legacy upright font switch to its equivalent modern spelling
+inside math for Pandoc's MathML writer. It leaves the Markdown and PDF
+equations untouched. A Pandoc warning fails conversion, including a math
+fallback or unresolved citation.
 
-To build the paper, simply run the script from the repository root:
-
-```bash
-python3 paper/assemble_paper.py
-```
-
-## Pandoc Details
-
-The `assemble_paper.py` script uses Pandoc for the final conversion steps. Key aspects include:
-
-- **HTML Output**: Generates a standalone HTML file with a Table of Contents (`--toc --standalone`).
-- **PDF Output**: Uses the XeLaTeX engine (`--pdf-engine=xelatex`) for high-quality PDF generation, enabling broader font support. Requires a working LaTeX installation (like TeX Live or MiKTeX). Also includes a Table of Contents (`--toc`) and basic margin/font styling.
-- **Figure Handling**: The script pre-processes figure references and captions *before* Pandoc runs, so extensions like `pandoc-crossref` are **not** needed for the final conversion stage. Pandoc simply includes the images using the standard markdown `![Caption](path)` syntax generated by the script.
-- **Metadata**: Basic metadata (like title) is passed via command-line arguments. More complex metadata could potentially be managed via a YAML block or the `metadata_header.tex` file if integrated into the Pandoc command.
+Run `uv run python -m pytest tests/test_paper_assembly.py` with both Pandoc
+tools installed to verify IDs, links, MathML coverage and chapter order.
+Without the publication tools, the source checks still run and the HTML
+integration test reports a skip. In both PDFs and HTML, follow the reference
+to contextual selection from §1.8 to Supplement 11. Check its printed number,
+the example and the absence of literal reference markers.
 
 ## Content Guidelines
 
@@ -277,7 +263,7 @@ Templates are provided for creating new components with consistent formatting:
    - Save with appropriate naming (e.g., `Supplement_X_Descriptive_Title.md`) in `components/supplemental_sections/`
 
 4. **LaTeX Header** (`paper/templates/metadata_header.tex`):
-   - Contains LaTeX preamble commands, potentially for metadata, custom packages, or styling used during PDF generation via Pandoc. (Note: The current script passes basic metadata via command line).
+   - Historical example of LaTeX metadata. The current assembler takes metadata from the manuscript configuration.
 
 ## Schema Extension
 

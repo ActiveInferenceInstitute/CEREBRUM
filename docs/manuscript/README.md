@@ -14,7 +14,8 @@ remains the historical publication. The legacy
 
 ## Authoring
 
-The [configuration](config.yaml) orders sections and supplements. The
+The [configuration](config.yaml) orders sections and supplements. Keep it in
+the JSON subset of YAML so both readers can load it. The
 [editable diagrams](components/figures/) and [figure registry](assets/README.md)
 document the illustrations used in the PDF.
 
@@ -38,10 +39,40 @@ document the illustrations used in the PDF.
 - [Supplement 11 Formal Definitions Core Linguistic Cases](components/supplemental_sections/Supplement_11_Formal_Definitions_Core_Linguistic_Cases.md)
 - [Supplement 12 Writing Research Paper](components/supplemental_sections/Supplement_12_Writing_Research_Paper.md)
 
+## Following an equation across supplements
+
+The two sensors in [Supplement 1, §1.7](components/supplemental_sections/Supplement_1_Mathematical_Formalization.md)
+have the same predicted outcomes and the same expected decrease in current
+variational free energy. Their information gains differ. Follow the numbered
+references to compare the fit of a belief, its expected improvement after an
+update and the expected free energy of an experiment. The signed change in
+[Supplement 8](components/supplemental_sections/Supplement_8_Active_Inference_Formulation_Details.md)
+uses the opposite subtraction order. [Supplement 9](components/supplemental_sections/Supplement_9_Mathematical_Foundations.md)
+derives the predictive criterion. Generalised free energy is a separate
+construction discussed in §1.5.
+
+Give each displayed expression one descriptive ID, unique across all chapters.
+Place it **after** the closing delimiter. For example, an independent
+derivation of the evidence bound could use the following lines.
+
+```markdown
+$$
+\log p(o) \geq -F(q;o).
+$$ {#eq:example-evidence-bound}
+
+Equality in @eq:example-evidence-bound holds at the exact posterior.
+```
+
+Use the existing reference `@eq:case-vfe-decomposition` to cite §1.1.
+Keep the ID when moving an expression. A new mathematical
+meaning needs its own ID. Both renderers calculate numbers in reading order
+across the whole work. The editable Markdown retains the IDs. Read the
+rendered PDF or [legacy HTML](../../paper/README.md) to follow links.
+
 ## Render and validate
 
 Use a clean checkout named `CEREBRUM` and the [pinned docxology renderer](https://github.com/docxology/template/tree/87704feae0a4490ef7dad9c931d268e8c30273c2).
-Install Git, uv, Pandoc, XeLaTeX, and the DejaVu font family in addition to the packages listed in the
+Install Git, uv, Pandoc, a compatible `pandoc-crossref`, XeLaTeX, and the DejaVu font family in addition to the packages listed in the
 [template setup guide](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/docs/guides/startup-and-setup.md).
 Run from the root of the source checkout.
 

@@ -1,7 +1,9 @@
+import json
 import os
 import glob
 import re
 import logging
+import shutil
 import subprocess
 import tempfile
 import sys
@@ -263,6 +265,46 @@ def render_mermaid_figures():
 
     return all_successful
 
+
+def publication_header() -> str:
+    """Read current credit and cover from the same config as the template PDF."""
+    manuscript = Path(BASE_COMPONENTS_DIR).parent
+    # The shared configuration uses the JSON subset of YAML.
+    config = json.loads((manuscript / "config.yaml").read_text(encoding="utf-8"))
+    paper = config["paper"]
+    cover = paper["cover"]
+    shutil.copyfile(manuscript / cover["image"], Path(OUTPUT_DIR) / "cover.png")
+    # Keep the unnumbered cover out of the figure sequence and above the contents.
+    affiliations = dict.fromkeys(person["affiliation"] for person in config["authors"])
+    metadata = {
+        "title": paper["title"],
+        "author": [person["name"] for person in config["authors"]],
+        "subtitle": "Affiliation · " + ", ".join(affiliations),
+        "lang": config["metadata"]["language"],
+        "include-before": (
+            r"`\begin{center}`{=latex}"
+            f"![{cover['alt']}](cover.png){{width=78%}}"
+            r"`\end{center}\clearpage`{=latex}"
+        ),
+    }
+    # JSON strings and arrays are valid YAML values in Pandoc front matter.
+    fields = [f"{key}: {json.dumps(value, ensure_ascii=False)}" for key, value in metadata.items()]
+    return "\n".join(["---", *fields, "---", "", "# Main Text"])
+
+
+def publication_arguments() -> list[str]:
+    """Resolve equation IDs before citations in both standalone formats."""
+    bibliography = Path(BASE_COMPONENTS_DIR).parent / "references.bib"
+    return [
+        "--from=markdown-implicit_figures",  # The assembler already numbers figure captions.
+        "--fail-if-warnings",
+        "--filter=pandoc-crossref",
+        "--metadata=linkReferences:true",
+        "--citeproc",
+        f"--bibliography={bibliography.resolve()}",
+    ]
+
+
 # --- Main Assembly Logic ---
 def assemble_markdown():
     """
@@ -339,6 +381,11 @@ def assemble_markdown():
                 # Add a page break between supplements
                 assembled_content.append("\n\n\\newpage\n\n")
             
+            # The archived title component embeds old release metadata as body text.
+            if Path(component_file).name == "1_title_page.md":
+                assembled_content.append(publication_header() + "\n\n")
+                continue
+
             with open(component_file, 'r', encoding='utf-8') as infile:
                 logging.info(f"Reading component: {os.path.basename(component_file)}")
                 content = infile.read()
@@ -387,6 +434,10 @@ def assemble_markdown():
             logging.error(f"Error reading component file {component_file}: {e}")
             return None # Stop assembly on error
 
+    references = Path(BASE_COMPONENTS_DIR).parent / "references.md"
+    if references.exists():
+        assembled_content.append(references.read_text(encoding="utf-8"))
+
     # --- Combine content ---
     if not assembled_content:
         logging.error("No content assembled.")
@@ -416,7 +467,7 @@ def convert_to_html(md_path, html_path):
     base_dir = os.path.dirname(md_abs_path)
 
     logging.info(f"Converting {os.path.basename(md_path)} to {os.path.basename(html_path)} using Pandoc.")
-    # Copy all figure PNGs to be alongside the HTML for proper rendering
+    # Generated figures and the cover live alongside the HTML.
     logging.info("Ensuring figures are accessible for HTML conversion...")
 
     command = [
@@ -426,7 +477,10 @@ def convert_to_html(md_path, html_path):
         "--standalone",
         "--toc",
         "--toc-depth=3",
-        "--metadata", "title=CEREBRUM: Case-Enabled Reasoning Engine with Bayesian Representations for Unified Modeling",
+        *publication_arguments(),
+        f"--lua-filter={Path(__file__).resolve().parent / 'templates' / 'mathml.lua'}",
+        "--math-method=mathml",
+        f"--include-in-header={Path(__file__).resolve().parent / 'templates' / 'reader.html'}",
     ]
     try:
         # Run pandoc in the output directory where both the MD file and figures are located
@@ -470,15 +524,17 @@ def convert_to_pdf(md_path, pdf_path):
         PANDOC_CMD,
         md_abs_path, # Input file
         "-o", pdf_abs_path, # Output file
+        *publication_arguments(),
         "--pdf-engine=xelatex",
         "--toc",
         "--toc-depth=3",
         "--standalone",
         # Simple styling options
         "-V", "colorlinks=true",
-        "-V", "linkcolor=blue",
-        "-V", "urlcolor=blue",
-        "-V", "geometry=margin=1in",
+        "-V", "linkcolor=black",
+        "-V", "urlcolor=black",
+        "-V", "citecolor=black",
+        "-V", "geometry=left=12mm,right=12mm,top=18mm,bottom=18mm",
         "-V", "mainfont=DejaVu Serif",
         "-V", "monofont=DejaVu Sans Mono",
     ]
