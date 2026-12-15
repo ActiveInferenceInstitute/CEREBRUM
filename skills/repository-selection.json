@@ -1,5 +1,5 @@
 {
-  "host_baseline": "4b5b9385262c2d1e0b2c05fa63e1f2365b152301",
+  "host_baseline": "5eca58f22d92b7d8656b134e399f76bc05d448d6",
   "host_repository": "ActiveInferenceInstitute/CEREBRUM",
   "schema": "aii-host-skill-bundle/v1",
   "selected_ids": [
@@ -31,7 +31,7 @@
     "url": "https://github.com/ActiveInferenceInstitute/CEREBRUM/blob/ee4a8170dc7ba4f062e3cf23979298dc9f5a5022/docs/guides/getting_started.md"
   },
   "skills_source": {
-    "commit": "5e8317002b02f17a1f5b97f458027e85953b4a7d",
+    "commit": "472c77a40b751349e09583bae328e5879249ee55",
     "repository": "ActiveInferenceInstitute/aii-active-inference-skills"
   }
 }
