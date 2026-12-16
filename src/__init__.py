@@ -25,7 +25,7 @@ Modules:
     visualization: Advanced visualization tools
 """
 
-__version__ = "1.5.0"
+__version__ = "2026.12.16"
 __author__ = "Daniel Ari Friedman"
 __email__ = "daniel@activeinference.institute"
 
