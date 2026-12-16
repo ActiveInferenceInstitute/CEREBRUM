@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "repository": "ActiveInferenceInstitute/CEREBRUM",
+  "tag": "v2026.12.16",
+  "mode": "python",
+  "anchors": [
+    "README.md",
+    "pyproject.toml",
+    "uv.lock",
+    "CITATION.cff",
+    "run.sh"
+  ],
+  "rationale": "The Python distribution has its own wheel identity. The Mermaid renderer and archived article have separate versions."
+}

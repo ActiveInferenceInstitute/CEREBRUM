@@ -8,7 +8,7 @@ CEREBRUM: Case-Enabled Reasoning Engine with Bayesian Representations for Unifie
 ## Status
 
 CEREBRUM is actively maintained. Its current software source version is
-[1.5.0](pyproject.toml). The offline unit suite runs and passes on a
+[2026.12.16](pyproject.toml). The offline unit suite runs and passes on a
 `uv pip install -e ".[dev]"` checkout; `pytest.ini` deselects the opt-in `live`
 network tests by default. The LEXICON and LLM subsystems additionally need
 `OPENROUTER_API_KEY` and network access, so their live paths are not exercised by
