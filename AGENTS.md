@@ -56,5 +56,8 @@ uv pip install -e ".[all]"      # Install all optional dependencies
   its display name `gnn conformance (pinned)`, and the `.github/gnn-pin.json`
   revision it parses).
 - **Language case mappings:** `docs/architecture/language_implementations.md` and `docs/languages/`.
-- **Agent orientation:** this file (`AGENTS.md`) plus `CLAUDE.md` (commands and
-  architecture notes). Read `docs/README.md` before extending the conceptual surface.
+- **Agent orientation:** start with this guide and use [the run guide](docs/RUN_GUIDE.md) for exact gate commands. Read `docs/README.md` before extending the conceptual surface.
+
+## Tracing a case change
+
+Start in `src/core/model.py` and `src/core/active_inference.py`. Follow the selected case through `src/cases/case_manager.py` and `src/transformations/case_transformations.py`. Check both the transition and its reversal. For changes to model parameters, check [model conformance](models/README.md) as well.
