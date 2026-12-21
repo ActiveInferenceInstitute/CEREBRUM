@@ -66,8 +66,8 @@ Neural networks are complex systems with many interacting components and process
 ### 8. VOCATIVE Case: The Network as Interactive Interface
 
 - **Linguistic Meaning:** Direct address/Invocation.
-- **NN Context:** Views the trained network as an addressable entity that can be queried or interacted with, often via a defined interface (`query()`, `get_response()`).
-- **Test Focus:** Simulating interaction by providing specific inputs and observing the outputs. For classification tasks, visualizing the decision boundary the network has learned, showing how it responds *to* different inputs across the feature space.
+- **NN Context:** The network responds to inputs with its current weights. The VOCATIVE case disables training.
+- **Test Focus:** The decision boundary plot shows how the network classifies a grid of inputs. The animation shows how evaluation metrics change as the sample grows.
 - **Why it Matters:** Testing the network's response in specific scenarios and understanding its input-output mapping as an interactive function.
 
 ## Demonstration (`test_neural_network.py`)
@@ -77,7 +77,7 @@ The extensive test suite for neural networks embodies these cases:
 2.  **Data Generation:** Functions (`DataGenerator`) create synthetic regression and classification datasets.
 3.  **Visualization:** A `Visualizer` class provides methods for plotting data, network structure, and training history. A `plot_case_linguistic_context` function visualizes the definition of each case.
 4.  **Case-Specific Tests:** Functions like `test_nominative_case`, `test_accusative_case`, etc., instantiate `NeuralNetworkModel`, train/evaluate it, and generate visualizations tailored to the specific case perspective.
-5.  **Output Generation:** Results, including detailed plots, reports (`report.md`), and animations, are saved in case-specific subdirectories within `tests/output/neural_network/`. Examples include:
+5.  **Output Generation:** The tests write plots, reports (`report.md`), and animations to case-specific subdirectories of `tests/core/output/neural_network/`. Examples include:
     - Network structure diagrams (INSTRUMENTAL)
     - Training loss curves (ACCUSATIVE)
     - Prediction plots (NOMINATIVE)
@@ -86,7 +86,11 @@ The extensive test suite for neural networks embodies these cases:
     - Output/Activation histograms (GENITIVE)
     - Hidden activation PCA/t-SNE plots (LOCATIVE)
     - Error distribution & Gradient magnitude plots (ABLATIVE)
-    - Decision boundary plots (VOCATIVE)
+    - Decision boundary plot and evaluation metrics animation (VOCATIVE)
+
+Read the [checked-in VOCATIVE report](../../tests/output/neural_network/voc/report.md) or run
+`./run.sh test tests/core/test_neural_network.py::test_vocative_case` after `./run.sh setup`.
+The new report and its images appear together in `tests/core/output/neural_network/voc/`.
 
 ## Conclusion
 
