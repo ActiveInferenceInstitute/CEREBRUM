@@ -1,11 +1,13 @@
 import os
 import logging
+from pathlib import Path
 import numpy as np
 import pytest
 import matplotlib.pyplot as plt
 from matplotlib import animation
 from typing import Dict, List, Tuple
 
+from scripts.check_links import iter_links
 from src.core.model import Case
 from src.core.neural_network import NeuralNetworkModel
 from sklearn.decomposition import PCA
@@ -1749,6 +1751,24 @@ def test_ablative_case(nn_regression_data, case_definitions):
     
     logger.info(f"Completed ABLATIVE case test with visualizations in {case_dir}")
 
+
+def _assert_vocative_visualizations(report: Path) -> None:
+    targets = iter_links(report.read_text(encoding="utf-8"))
+    assert targets == [
+        "network_structure.png",
+        "decision_boundary.png",
+        "decision_boundary_animation.gif",
+    ]
+    for target in targets:
+        artifact = report.parent / target
+        assert artifact.is_file() and artifact.stat().st_size > 0
+
+
+def test_vocative_report_example(project_root):
+    """The docs gate skips tests/output, so check the tracked example in place."""
+    _assert_vocative_visualizations(project_root / "tests/output/neural_network/voc/report.md")
+
+
 def test_vocative_case(nn_classification_data, case_definitions):
     """Test for VOCATIVE case: Model as interactive interface."""
     # Get case info for logging
@@ -1844,7 +1864,7 @@ def test_vocative_case(nn_classification_data, case_definitions):
             f.write("Training Metrics: Not available (training not allowed in VOCATIVE case)\n")
     
     # Generate predictions
-    logger.info("Generating predictions with trained model")
+    logger.info("Generating predictions with the initial weights")
     predictions = model.predict(X)
     
     # Visualize predictions vs targets
@@ -1910,7 +1930,7 @@ def test_vocative_case(nn_classification_data, case_definitions):
     fig.savefig(decision_boundary_path)
     plt.close(fig)
     
-    # Create animation showing decision boundary evolution
+    # Keep the existing GIF filename for the evaluation metrics animation.
     animation_path = os.path.join(case_dir, "decision_boundary_animation.gif")
     
     # We'll simulate an evaluation process across different test subsets
@@ -2042,8 +2062,8 @@ def test_vocative_case(nn_classification_data, case_definitions):
     logger.info(f"Created evaluation animation: {animation_path}")
     
     # Generate a detailed report
-    report_path = os.path.join(case_dir, "report.md")
-    with open(report_path, "w") as f:
+    report_path = Path(case_dir) / "report.md"
+    with report_path.open("w", encoding="utf-8") as f:
         f.write(f"# Neural Network in {Case.VOCATIVE.value} Case\n\n")
         f.write(f"## {case_info['linguistic_meaning']}\n\n")
         f.write(f"Statistical role: {case_info['statistical_role']}\n\n")
@@ -2051,28 +2071,30 @@ def test_vocative_case(nn_classification_data, case_definitions):
         f.write(f"{case_info['neural_network_context']}\n\n")
         f.write("### Mathematical Representation\n\n")
         f.write(f"```\n{case_info['formula']}\n```\n\n")
-        f.write("### Primary Methods\n\n")
-        f.write(f"{case_info['primary_methods']}\n\n")
+        f.write("### Methods Used\n\n")
+        f.write("`predict()` and `evaluate()`\n\n")
         f.write("### Example\n\n")
         f.write(f"{case_info['example']}\n\n")
         f.write("### Analysis Results\n\n")
-        f.write(f"* Model architecture: Input({X.shape[1]}) → Hidden(10) → Hidden(5) → Output({y_one_hot.shape[1]})\n")
-        f.write(f"* Activation function: {model.activation}\n")
-        f.write("* Evaluation metrics:\n")
-        
-        f.write("  - Evaluation not performed (not allowed in VOCATIVE case)\n")
-        f.write("\n### Evaluation Process\n\n")
-        f.write("The model was evaluated across multiple test segments to analyze the stability of its performance metrics. ")
-        f.write("The animation shows how different evaluation metrics evolve as more test data is included.\n\n")
+        hidden = " → ".join(f"Hidden({size})" for size in model.hidden_dims)
+        f.write(f"* Model architecture: Input({model.input_dim}) → {hidden} → Output({model.output_dim})\n")
+        f.write(f"* Activation function: {model.activation}\n\n")
+        f.write("### Reading the Plots\n\n")
+        f.write("The VOCATIVE case disables training, so the network uses its initial weights. ")
+        f.write("In the decision boundary plot, the background shows the predicted class ")
+        f.write("across the two input features. The dots show the labeled samples.\n\n")
+        f.write("The animation tracks mean squared error, mean absolute error and R² ")
+        f.write("as each frame includes more of the same synthetic dataset. ")
+        f.write("The lower panel stays empty because it plots only single-output predictions.\n\n")
         f.write("### Visualizations\n\n")
-        f.write(f"1. [Network Structure](network_structure.png)\n")
-        f.write(f"2. [Evaluation Results](evaluation_results.png)\n")
-        f.write(f"3. [Evaluation Animation](evaluation_animation.gif)\n")
+        f.write(f"1. [Network Structure]({Path(network_structure_path).name})\n")
+        f.write(f"2. [Decision Boundary]({Path(decision_boundary_path).name})\n")
+        f.write(f"3. [Evaluation Metrics Animation]({Path(animation_path).name})\n")
         f.write("\n### VOCATIVE Case Significance\n\n")
-        f.write("In the VOCATIVE case, the neural network is treated as an addressable entity with a query/response interface. ")
-        f.write("This perspective emphasizes how the model interacts with users and receives input data. ")
-        f.write("The model's response is based on the input data, rather than its active role in generating predictions.")
-    
+        f.write("The network answers queries with its current weights. ")
+        f.write("Changing the inputs lets us explore its responses without updating the model.\n")
+
+    _assert_vocative_visualizations(report_path)
     logger.info(f"Completed VOCATIVE case test with visualizations in {case_dir}")
 
 def test_dative_case(nn_regression_data, case_definitions):
