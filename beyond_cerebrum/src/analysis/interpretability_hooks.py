@@ -6,12 +6,13 @@ linguistic representations and operations with the internal states and
 computations of backend computational models (e.g., NNs, Bayesian Nets).
 """
 
-from typing import Any, Dict, Callable, List
+from typing import Any, Dict, Callable, List, Union
 
 # Import structures and operations (adjust paths if needed)
-from ..formalisms.structures import AbstractStructure
+from ..formalisms.structures import FeatureStructure, Graph, Tree
 
 # Type Aliases
+AbstractStructure = Union[FeatureStructure, Graph, Tree] # Any FORMICA structure
 BackendModel = Any # Placeholder for diverse backend model types
 BackendState = Any # Placeholder for internal states (e.g., activations, parameters)
 LinguisticOperation = Callable[..., Any] # Represents a FORMICA operation
