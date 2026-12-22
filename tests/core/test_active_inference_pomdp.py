@@ -3305,6 +3305,10 @@ def run_all_case_tests(output_dir: str = OUTPUT_DIR, specific_case: Optional[str
         
     Returns:
         Dictionary mapping cases to models
+
+    Raises:
+        KeyError: if specific_case is not a case name
+        RuntimeError: if any case fails, after the remaining cases have run
     """
     # Create output directory
     os.makedirs(output_dir, exist_ok=True)
@@ -3350,11 +3354,7 @@ def run_all_case_tests(output_dir: str = OUTPUT_DIR, specific_case: Optional[str
     
     # Determine which cases to run
     if specific_case:
-        try:
-            cases_to_run = [Case[specific_case.upper()]]
-        except KeyError:
-            logger.error(f"Invalid case: {specific_case}")
-            return model_dict
+        cases_to_run = [Case[specific_case.upper()]]
     else:
         cases_to_run = [
             Case.NOMINATIVE, Case.ACCUSATIVE, Case.DATIVE, Case.GENITIVE,
@@ -3362,6 +3362,7 @@ def run_all_case_tests(output_dir: str = OUTPUT_DIR, specific_case: Optional[str
         ]
     
     # Run each case test
+    failed = []
     for case in cases_to_run:
         try:
             logger.info(f"Running test for {case.value} case")
@@ -3387,15 +3388,15 @@ def run_all_case_tests(output_dir: str = OUTPUT_DIR, specific_case: Optional[str
             model_dict[case] = model
             
         except Exception as e:
-            logger.error(f"Error in {case.value} case test: {str(e)}")
+            logger.exception(f"Error in {case.value} case test: {str(e)}")
+            failed.append(case.name)
     
     # Generate overview visualization
-    try:
-        overview_path = os.path.join(output_dir, "pomdp_cases_overview.png")
-        create_overview_visualization(overview_path)
-        logger.info(f"All POMDP case tests completed. Overview available at {overview_path}")
-    except Exception as e:
-        logger.error(f"Error creating overview visualization: {str(e)}")
+    overview_path = os.path.join(output_dir, "pomdp_cases_overview.png")
+    create_overview_visualization(overview_path)
+    if failed:
+        raise RuntimeError(f"POMDP case tests failed: {', '.join(failed)}")
+    logger.info(f"All POMDP case tests completed. Overview available at {overview_path}")
     
     return model_dict
 

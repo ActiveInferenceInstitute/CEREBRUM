@@ -23,8 +23,9 @@ linguistic interpretation in the context of linear regression.
 """
 
 import os
-import sys
 import logging
+from typing import Any, Dict, Optional
+
 import matplotlib
 matplotlib.use('Agg')  # Use non-interactive backend for headless environments
 
@@ -44,16 +45,18 @@ for package in REQUIRED_PACKAGES:
         missing_packages.append(package)
 
 if missing_packages:
-    logger.error(f"Missing required packages: {', '.join(missing_packages)}")
-    logger.error("Please install required packages using: pip install " + " ".join(missing_packages))
-    sys.exit(1)
+    raise ImportError(
+        f"Missing required packages: {', '.join(missing_packages)}. "
+        "Install them with: uv pip install " + " ".join(missing_packages)
+    )
 
 # Import dependencies
 from src.models import Case, CaseDefinitions
 from src.utils.data_generator import DataGenerator
 
 # Import all case test functions
-from tests.models.linear_regression_cases import test_dative_case, test_instrumental_case
+from tests.models.linear_regression_cases.dative_case import test_dative_case
+from tests.models.linear_regression_cases.instrumental_case import test_instrumental_case
 from tests.models.linear_regression_cases.vocative_case import test_vocative_case
 from tests.models.linear_regression_cases.genitive_case import test_genitive_case
 from tests.models.linear_regression_cases.locative_case import test_locative_case
@@ -65,7 +68,11 @@ from tests.models.linear_regression_cases.ablative_case import test_ablative_cas
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", "linear_regression")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-def run_all_case_tests(output_dir: str = OUTPUT_DIR, force_regenerate: bool = True) -> None:
+def run_all_case_tests(
+    output_dir: str = OUTPUT_DIR,
+    specific_case: Optional[str] = None,
+    force_regenerate: bool = True,
+) -> Dict[Case, Any]:
     """Run tests for all linguistic cases in the linear regression context.
     
     This function orchestrates the testing of all linguistic cases applied to 
@@ -78,10 +85,14 @@ def run_all_case_tests(output_dir: str = OUTPUT_DIR, force_regenerate: bool = Tr
     
     Args:
         output_dir: Directory to store output visualizations
+        specific_case: Only run this case if specified (e.g. "NOMINATIVE")
         force_regenerate: If True, regenerate all outputs even if they already exist
         
     Returns:
-        None
+        Dictionary mapping the cases that ran to their models
+
+    Raises:
+        RuntimeError: if any case fails, after the remaining cases have run
     """
     logger.info("Running all CEREBRUM case tests for LinearRegressionModel")
     
@@ -134,49 +145,33 @@ def run_all_case_tests(output_dir: str = OUTPUT_DIR, force_regenerate: bool = Tr
             import shutil
             shutil.rmtree(abbreviated_dir)
     
-    # Run tests for all implemented grammatical cases
-    # Each case test function will create visualizations and animations
-    # specific to the linguistic interpretation of that case
-    
-    # NOMINATIVE case - Model as active agent fitting parameters
-    if force_regenerate or not os.path.exists(os.path.join(output_dir, case_full_names[Case.NOMINATIVE])) or not os.listdir(os.path.join(output_dir, case_full_names[Case.NOMINATIVE])):
-        logger.info("Running NOMINATIVE case test")
-        test_nominative_case(linear_data, output_dir)
-    
-    # ACCUSATIVE case - Model as object being evaluated
-    if force_regenerate or not os.path.exists(os.path.join(output_dir, case_full_names[Case.ACCUSATIVE])) or not os.listdir(os.path.join(output_dir, case_full_names[Case.ACCUSATIVE])):
-        logger.info("Running ACCUSATIVE case test")
-        test_accusative_case(linear_data, output_dir)
-    
-    # DATIVE case - Model as recipient of data
-    if force_regenerate or not os.path.exists(os.path.join(output_dir, case_full_names[Case.DATIVE])) or not os.listdir(os.path.join(output_dir, case_full_names[Case.DATIVE])):
-        logger.info("Running DATIVE case test")
-        test_dative_case(linear_data, output_dir)
-    
-    # GENITIVE case - Analyzing model's parameters and properties
-    if force_regenerate or not os.path.exists(os.path.join(output_dir, case_full_names[Case.GENITIVE])) or not os.listdir(os.path.join(output_dir, case_full_names[Case.GENITIVE])):
-        logger.info("Running GENITIVE case test")
-        test_genitive_case(linear_data, output_dir)
-    
-    # INSTRUMENTAL case - Model as tool for analysis
-    if force_regenerate or not os.path.exists(os.path.join(output_dir, case_full_names[Case.INSTRUMENTAL])) or not os.listdir(os.path.join(output_dir, case_full_names[Case.INSTRUMENTAL])):
-        logger.info("Running INSTRUMENTAL case test")
-        test_instrumental_case(linear_data, output_dir)
-    
-    # LOCATIVE case - Position of model in parameter space
-    if force_regenerate or not os.path.exists(os.path.join(output_dir, case_full_names[Case.LOCATIVE])) or not os.listdir(os.path.join(output_dir, case_full_names[Case.LOCATIVE])):
-        logger.info("Running LOCATIVE case test")
-        test_locative_case(linear_data, output_dir)
-    
-    # ABLATIVE case - Model as source of predictions
-    if force_regenerate or not os.path.exists(os.path.join(output_dir, case_full_names[Case.ABLATIVE])) or not os.listdir(os.path.join(output_dir, case_full_names[Case.ABLATIVE])):
-        logger.info("Running ABLATIVE case test")
-        test_ablative_case(linear_data, output_dir)
-    
-    # VOCATIVE case - Model as entity being addressed
-    if force_regenerate or not os.path.exists(os.path.join(output_dir, case_full_names[Case.VOCATIVE])) or not os.listdir(os.path.join(output_dir, case_full_names[Case.VOCATIVE])):
-        logger.info("Running VOCATIVE case test")
-        test_vocative_case(linear_data, output_dir)
+    # Each case test function creates visualizations and animations specific to
+    # the linguistic interpretation of that case.
+    case_tests = {
+        Case.NOMINATIVE: test_nominative_case,      # Model as active agent fitting parameters
+        Case.ACCUSATIVE: test_accusative_case,      # Model as object being evaluated
+        Case.DATIVE: test_dative_case,              # Model as recipient of data
+        Case.GENITIVE: test_genitive_case,          # Analyzing model's parameters and properties
+        Case.INSTRUMENTAL: test_instrumental_case,  # Model as tool for analysis
+        Case.LOCATIVE: test_locative_case,          # Position of model in parameter space
+        Case.ABLATIVE: test_ablative_case,          # Model as source of predictions
+        Case.VOCATIVE: test_vocative_case,          # Model as entity being addressed
+    }
+    cases_to_run = [Case[specific_case.upper()]] if specific_case else list(case_tests)
+    model_dict = {}
+    failed = []
+    for case in cases_to_run:
+        case_dir = os.path.join(output_dir, case_full_names[case])
+        if not force_regenerate and os.path.isdir(case_dir) and os.listdir(case_dir):
+            continue
+        logger.info(f"Running {case.name} case test")
+        try:
+            model_dict[case] = case_tests[case](linear_data, output_dir)
+        except Exception as e:
+            logger.exception(f"Error in {case.name} case test: {e}")
+            failed.append(case.name)
+    if failed:
+        raise RuntimeError(f"Linear regression case tests failed: {', '.join(failed)}")
     
     logger.info("Completed all case tests for LinearRegressionModel")
     
@@ -197,6 +192,8 @@ def run_all_case_tests(output_dir: str = OUTPUT_DIR, force_regenerate: bool = Tr
         f.write("- **linguistic_context.png** - Visual representation of the case's linguistic meaning\n")
         f.write("- Animation files (GIF format) showing the dynamic behavior of the model\n")
         f.write("- Static visualizations of model parameters, predictions, and error metrics\n")
+
+    return model_dict
 
 # Run tests if this module is executed directly
 if __name__ == "__main__":
