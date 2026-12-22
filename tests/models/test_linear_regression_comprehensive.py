@@ -114,6 +114,14 @@ class TestEvaluate:
         metrics = fitted_model.evaluate(X, y, fitted_params=params)
         assert "r2" in metrics
 
+    def test_with_fitted_params_before_fit(self, data):
+        X, y = data
+        model = LinearRegressionModel("test_early", Case.ACCUSATIVE)
+        params = {"intercept": 1.0, "coefficients": [2.0]}
+        metrics = model.evaluate(X, y, fitted_params=params)
+        assert metrics["r2"] > 0.9
+        assert model._is_fitted is False
+
 
 class TestReceiveData:
     def test_receive_data_returns_self(self, data):

@@ -99,18 +99,25 @@ class LinearRegressionModel(Model):
                     'intercept': self._model.intercept_,
                     'coefficients': self._model.coef_.copy()
                 }
-                
-                # Set the provided parameters
-                self._model.intercept_ = fitted_params.get('intercept', 0.0)
-                self._model.coef_ = np.array(fitted_params.get('coefficients', [0.0]))
-                
-            # Make predictions with the provided parameters
-            y_pred = self._model.predict(X)
-            
-            # Restore original parameters if they existed
-            if original_params:
-                self._model.intercept_ = original_params['intercept']
-                self._model.coef_ = original_params['coefficients']
+
+            # Set the provided parameters even when the estimator is unfitted;
+            # `evaluate` explicitly permits that path.
+            self._model.intercept_ = fitted_params.get('intercept', 0.0)
+            self._model.coef_ = np.array(fitted_params.get('coefficients', [0.0]))
+
+            try:
+                # Make predictions with the provided parameters
+                y_pred = self._model.predict(X)
+            finally:
+                # Restore original parameters if they existed
+                if original_params is not None:
+                    self._model.intercept_ = original_params['intercept']
+                    self._model.coef_ = original_params['coefficients']
+                elif not self._is_fitted:
+                    # Leave the estimator genuinely unfitted.
+                    for attribute in ('intercept_', 'coef_'):
+                        if hasattr(self._model, attribute):
+                            delattr(self._model, attribute)
         else:
             # Use the fitted model
             y_pred = self.predict(X)
