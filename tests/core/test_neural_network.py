@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import matplotlib.pyplot as plt
 from matplotlib import animation
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from scripts.check_links import iter_links
 from src.core.model import Case
@@ -2927,8 +2927,21 @@ def test_instrumental_case(nn_regression_data, case_definitions):
     
     logger.info(f"Completed INSTRUMENTAL case test with visualizations in {case_dir}")
 
-def run_all_case_tests():
-    """Run all case tests and generate overview visualization."""
+def run_all_case_tests(output_dir: Optional[str] = None, specific_case: Optional[str] = None) -> Dict[Case, Any]:
+    """Run the case tests and generate the overview visualization.
+
+    Args:
+        output_dir: Directory to save outputs (default: this module's OUTPUT_DIR)
+        specific_case: Only run this case if specified (e.g. "NOMINATIVE")
+
+    Raises:
+        RuntimeError: if any case fails, after the remaining cases have run
+    """
+    global OUTPUT_DIR
+    if output_dir is not None:
+        OUTPUT_DIR = output_dir
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+
     case_defs = CaseDefinitions.get_all_cases()
     regression_data = DataGenerator.regression_data()
     classification_data = DataGenerator.classification_data()
@@ -2938,6 +2951,9 @@ def run_all_case_tests():
         Case.NOMINATIVE, Case.ACCUSATIVE, Case.DATIVE, Case.GENITIVE,
         Case.INSTRUMENTAL, Case.LOCATIVE, Case.ABLATIVE, Case.VOCATIVE
     ]
+    if specific_case:
+        cases_to_run = [Case[specific_case.upper()]]
+    failed = []
     
     # Run each case test
     for case in cases_to_run:
@@ -2965,12 +2981,15 @@ def run_all_case_tests():
             model_dict[case] = model
             
         except Exception as e:
-            logger.error(f"Error in {case.value} case test: {str(e)}")
+            logger.exception(f"Error in {case.value} case test: {str(e)}")
+            failed.append(case.name)
     
     # Generate overview visualization
     overview_path = os.path.join(OUTPUT_DIR, "neural_network_cases_overview.png")
     create_overview_visualization(overview_path)
     
+    if failed:
+        raise RuntimeError(f"Neural network case tests failed: {', '.join(failed)}")
     logger.info(f"All Neural Network case tests completed. Overview available at {overview_path}")
     return model_dict
 

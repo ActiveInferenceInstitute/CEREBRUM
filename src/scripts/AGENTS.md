@@ -8,10 +8,10 @@ Executable scripts for running tests and examples as thin orchestrators.
 
 | Script | Purpose |
 | ------ | ------- |
-| `run_all_tests.py` | Main test runner |
+| `run_all_tests.py` | Case tests for every model type |
 | `run_all_examples.py` | Example orchestrator |
 | `run_tests.py` | Configurable test runner (module/coverage) |
-| `test_all_cases.py` | Case transformation tests |
+| `test_all_cases.py` | Implementation of the case-test runner (`--case`, `--output-dir`) |
 
 ## Usage
 
@@ -28,6 +28,11 @@ run_examples()
 python -m src.scripts.run_all_tests
 python -m src.scripts.run_all_examples
 ```
+
+`run_tests()` and `run_all_tests` run the case tests, not the pytest suite; use
+`./run.sh test` for that. They raise or exit nonzero when a case fails. The
+linear regression cases are left out, with a warning, unless pandas and seaborn
+are installed.
 
 ## Thin Orchestrator Pattern
 
