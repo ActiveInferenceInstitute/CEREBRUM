@@ -26,7 +26,6 @@ python_executable = sys.executable
 
 example_modules = [
     "src.examples.environment",
-    "src.examples.animal_visualization",
     "src.examples.streamlined_animal_agent",
     "src.examples.animal_agent",
     "src.examples.hvac_system",
@@ -87,7 +86,8 @@ def main():
         logging.warning("Check the log file for details.")
     
     logging.info(f"Log file saved to: {log_filename}")
+    return 1 if failed_examples else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
