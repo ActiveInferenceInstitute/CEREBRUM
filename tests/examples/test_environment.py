@@ -141,3 +141,11 @@ def test_create_maze_environment():
     # Total = 33
     assert len(env.obstacles) == 33
     np.testing.assert_array_equal(env.goal_position, np.array([18.0, 18.0])) 
+
+def test_example_runner_lists_modules_that_exist():
+    """Every module that run_all_examples starts can be found."""
+    from importlib.util import find_spec
+
+    from src.scripts.run_all_examples import example_modules
+
+    assert [name for name in example_modules if find_spec(name) is None] == []
