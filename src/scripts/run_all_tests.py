@@ -10,11 +10,10 @@ import logging
 import os
 import sys
 
-# Add the parent directory to path to allow absolute imports
-current_dir = os.path.dirname(os.path.abspath(__file__))
-parent_dir = os.path.dirname(current_dir)
-if parent_dir not in sys.path:
-    sys.path.insert(0, parent_dir)
+# The repository root, so that `src` and `tests` import as packages
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 # Configure logging
 logging.basicConfig(
@@ -42,7 +41,6 @@ def main():
     result_dirs = run_all_tests(output_dir)
     
     # Print summary
-    logger.info("All tests completed successfully!")
     logger.info(f"Results available at: {output_dir}")
     logger.info("Directory structure:")
     for model_type, path in result_dirs.items():

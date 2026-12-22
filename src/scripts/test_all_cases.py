@@ -15,11 +15,11 @@ from typing import Dict, Optional
 
 import matplotlib.pyplot as plt
 
-# Add the parent directory to path to allow absolute imports
-current_dir = os.path.dirname(os.path.abspath(__file__))
-parent_dir = os.path.dirname(current_dir)
-if parent_dir not in sys.path:
-    sys.path.insert(0, parent_dir)
+# The repository root, not src/: with src/ on the path, src/scripts hides the
+# top-level scripts package that tests/conftest.py imports.
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 from tests.core.test_active_inference_pomdp import run_all_case_tests as run_pomdp_tests
 from tests.core.test_neural_network import run_all_case_tests as run_nn_tests
@@ -27,16 +27,14 @@ from tests.core.test_neural_network import run_all_case_tests as run_nn_tests
 from src.core.model import Case
 from src.visualization.case_comparison import CaseComparisonVisualizer
 
-# The linear-regression backend is deliberately ignored by pytest.ini (its
-# per-case backend lives under tests/models/linear_regression_cases and is not
-# importable as a module). Import it defensively so the aggressive runner can
-# still run POMDP/NN suites when that optional backend is unavailable.
+# The linear-regression cases need pandas and seaborn, which are not in the dev
+# environment. Without them the other two model types still run.
 try:
     from tests.models.test_linear_regression import run_all_case_tests as run_linear_tests
-    _HAS_LINEAR_BACKEND = True
-except Exception:  # ImportError or broken per-case module (documented/ignored)
-    _HAS_LINEAR_BACKEND = False
+    _LINEAR_UNAVAILABLE = None
+except ImportError as exc:
     run_linear_tests = None
+    _LINEAR_UNAVAILABLE = str(exc)
 
 # Configure logging
 logging.basicConfig(
@@ -68,6 +66,9 @@ def run_all_tests(output_dir: str, specific_case: Optional[str] = None) -> Dict[
         
     Returns:
         Dictionary mapping test names to output directories
+
+    Raises:
+        RuntimeError: if any case fails, after every model type has run
     """
     # Create model-specific output directories
     pomdp_dir = os.path.join(output_dir, "pomdp")
@@ -78,39 +79,30 @@ def run_all_tests(output_dir: str, specific_case: Optional[str] = None) -> Dict[
     for dir_path in [pomdp_dir, nn_dir, linear_dir, comparison_dir]:
         os.makedirs(dir_path, exist_ok=True)
     
-    # Run all tests for each model type
-    logger.info("Starting POMDP case tests...")
-    try:
-        pomdp_model_dict = run_pomdp_tests(pomdp_dir, specific_case)
-    except TypeError:
-        # Try with single argument if it doesn't accept specific_case
-        pomdp_model_dict = run_pomdp_tests(pomdp_dir)
-    
-    logger.info("Starting Neural Network case tests...")
-    try:
-        nn_model_dict = run_nn_tests(nn_dir, specific_case)
-    except TypeError:
-        # Try with single argument if it doesn't accept specific_case
-        nn_model_dict = run_nn_tests(nn_dir)
-    
-    logger.info("Starting Linear Regression case tests...")
-    linear_model_dict = {}
-    if _HAS_LINEAR_BACKEND and run_linear_tests is not None:
+    # Run every model type before reporting a failure
+    backends = {
+        "POMDP": (run_pomdp_tests, pomdp_dir),
+        "neural network": (run_nn_tests, nn_dir),
+    }
+    if run_linear_tests is not None:
+        backends["linear regression"] = (run_linear_tests, linear_dir)
+    models = {}
+    failures = []
+    for name, (run_cases, model_dir) in backends.items():
+        logger.info(f"Starting {name} case tests...")
         try:
-            linear_model_dict = run_linear_tests(linear_dir, specific_case)
-        except TypeError:
-            # Try with single argument if it doesn't accept specific_case
-            linear_model_dict = run_linear_tests(linear_dir)
-    else:
-        logger.warning("Linear regression case-test backend unavailable; skipping.")
+            models[name] = run_cases(model_dir, specific_case)
+        except Exception as exc:
+            logger.exception(f"{name} case tests failed")
+            failures.append(str(exc))
     
     # Create comparison visualizations
     logger.info("Generating cross-model comparisons...")
     comparison_paths = CaseComparisonVisualizer.create_all_case_comparisons(
         output_dir=comparison_dir,
-        pomdp_models=pomdp_model_dict,
-        nn_models=nn_model_dict,
-        linear_models=linear_model_dict
+        pomdp_models=models.get("POMDP"),
+        nn_models=models.get("neural network"),
+        linear_models=models.get("linear regression")
     )
     
     # Generate main index visualization
@@ -124,8 +116,12 @@ def run_all_tests(output_dir: str, specific_case: Optional[str] = None) -> Dict[
     )
     
     # Report results
-    logger.info(f"All tests completed successfully.")
     logger.info(f"Output available at: {output_dir}")
+    if failures:
+        raise RuntimeError("Case tests failed. " + " ".join(failures))
+    logger.info(f"Case tests passed: {', '.join(backends)}.")
+    if _LINEAR_UNAVAILABLE:
+        logger.warning(f"Linear regression case tests were not run. {_LINEAR_UNAVAILABLE}")
     
     return {
         "pomdp": pomdp_dir,
@@ -133,6 +129,19 @@ def run_all_tests(output_dir: str, specific_case: Optional[str] = None) -> Dict[
         "linear_regression": linear_dir,
         "comparisons": comparison_dir
     }
+
+
+def _has_output(dir_path: str, case: Case) -> bool:
+    """Whether a model type's directory holds output for a case."""
+    if os.path.exists(os.path.join(dir_path, f"{case.value.lower()}_model_comparison.png")):
+        return True
+    return any(
+        os.path.isdir(case_dir) and os.listdir(case_dir)
+        for case_dir in (
+            os.path.join(dir_path, case.value.lower()),
+            os.path.join(dir_path, case.name.lower()),
+        )
+    )
 
 
 def create_index_visualization(
@@ -162,12 +171,11 @@ def create_index_visualization(
         ax = axs[i]
         ax.set_title(title, fontsize=14)
         
-        # Count case implementations with visualization
-        case_count = 0
-        for case in Case:
-            case_dir = os.path.join(dir_path, case.value.lower())
-            if os.path.exists(case_dir) and os.listdir(case_dir):
-                case_count += 1
+        # Count cases with output. POMDP and neural-network cases write to
+        # short directory names ("nom"), linear regression to long ones
+        # ("nominative"), and the comparisons to one file per case.
+        implemented_cases = [case.value for case in Case if _has_output(dir_path, case)]
+        case_count = len(implemented_cases)
         
         # Create a pie chart showing completed cases
         ax.pie(
@@ -179,12 +187,6 @@ def create_index_visualization(
         )
         
         # Add case names
-        implemented_cases = []
-        for case in Case:
-            case_dir = os.path.join(dir_path, case.value.lower())
-            if os.path.exists(case_dir) and os.listdir(case_dir):
-                implemented_cases.append(case.value)
-        
         if implemented_cases:
             ax.text(
                 0, -1.2,
@@ -212,7 +214,8 @@ def main():
     parser = argparse.ArgumentParser(description="Run all CEREBRUM case tests.")
     parser.add_argument("--output-dir", type=str, default="output",
                        help="Base directory for test outputs")
-    parser.add_argument("--case", type=str, default=None,
+    parser.add_argument("--case", type=str.upper, default=None,
+                       choices=[case.name for case in Case],
                        help="Run tests only for a specific case (e.g., NOMINATIVE)")
     
     args = parser.parse_args()
@@ -222,9 +225,8 @@ def main():
     
     # Run all tests
     run_all_tests(output_dir, args.case)
-    
-    logger.info(f"All tests completed. Results available at: {output_dir}")
+
 
 
 if __name__ == "__main__":
-    main() 
+    main()

@@ -17,6 +17,8 @@ Obj = TypeVar('Obj') # Type of objects in a category
 Mor = TypeVar('Mor') # Type of morphisms in a category
 Dom = TypeVar('Dom') # Domain object type
 Cod = TypeVar('Cod') # Codomain object type
+TargetObj = TypeVar('TargetObj') # Type of objects in a functor's target category
+TargetMor = TypeVar('TargetMor') # Type of morphisms in a functor's target category
 
 # --- Core Concepts (Abstract Placeholders) --- 
 
@@ -63,7 +65,7 @@ class Category(Generic[Obj, Mor], ABC):
 
 # --- Functors (Conceptual) --- 
 
-class Functor(Generic[Obj, Mor, Any, Any], ABC):
+class Functor(Generic[Obj, Mor, TargetObj, TargetMor], ABC):
     """Abstract representation of a functor between two categories."""
     
     SourceCategory = TypeVar('SourceCategory', bound=Category)

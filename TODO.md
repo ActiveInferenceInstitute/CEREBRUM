@@ -119,6 +119,8 @@ all green (442 passed in the combined post-isort check).
       on both runners, and the hard dependency on the (pytest-ignored) linear-regression
       backend are fixed; exports are lazy. `import src.scripts`, `run_tests`,
       `run_examples` work.
+      Correction, 2026-12-22: `run_tests` still failed on a clean checkout. It now
+      runs, and `tests/examples/test_case_runner.py` checks it.
 - [x] **CaseManager.calculate_free_energy** now prefers the model's real
       `free_energy()` when implemented (H10 dead-code fixed); added regression test.
 

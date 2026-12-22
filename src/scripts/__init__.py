@@ -3,9 +3,8 @@ CEREBRUM Scripts Module
 
 This module provides executable scripts for running tests, examples, and utilities.
 
-Uses lazy loading so that importing the package does not import heavy or
-incompletely-implemented test backends (e.g. `tests.models.test_linear_regression`,
-which pytest.ini explicitly ignores).
+Uses lazy loading so that importing the package does not import the case-test
+modules or their optional dependencies.
 """
 
 __all__ = [
@@ -15,7 +14,7 @@ __all__ = [
 
 
 def __getattr__(name):
-    """Lazy import to avoid importing broken/ignored test backends at package load."""
+    """Lazy import to avoid importing the case-test modules at package load."""
     if name == 'run_tests':
         from .run_all_tests import main as run_tests
         return run_tests
