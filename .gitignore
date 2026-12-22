@@ -182,6 +182,8 @@ paper/output/*.pdf
 paper/output/*.html
 paper/output/*.png
 tests/pytest_run.log
+# Plots and logs written by src/examples and src/scripts
+/src/tests/
 
 # Personal tool artifacts (must never be committed to this public repo)
 ~/

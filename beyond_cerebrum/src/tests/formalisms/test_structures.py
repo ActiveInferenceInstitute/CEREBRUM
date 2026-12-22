@@ -364,3 +364,10 @@ def test_fs_unify_type_conflict_value_vs_fs(fs1, fs_type_conflict):
     # With stricter type checking, unifying a dict value with an FS value should fail.
     result = fs_agr_dict.unify(fs_agr_fs)
     assert result is None 
+
+def test_analysis_package_imports():
+    """The analysis package only uses structures that this module defines."""
+    from beyond_cerebrum.src.analysis import map_structure_to_backend
+
+    result = map_structure_to_backend(FeatureStructure(), None)
+    assert result["structure_type"] == "FeatureStructure"
