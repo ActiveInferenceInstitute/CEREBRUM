@@ -89,10 +89,10 @@ profile = "black"
 line_length = 100
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.13"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true
 
 [tool.uv]
-required-version = "==0.13.7"
+required-version = ">=0.13.7,<0.15"
