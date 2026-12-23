@@ -3,6 +3,11 @@
 [![Paper DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.15231156.svg)](https://doi.org/10.5281/zenodo.15231156)
 [![CI](https://github.com/ActiveInferenceInstitute/CEREBRUM/actions/workflows/ci.yml/badge.svg)](https://github.com/ActiveInferenceInstitute/CEREBRUM/actions/workflows/ci.yml)
 
+**Hosted CI is currently unavailable.** GitHub Actions is unavailable for the
+organization, so `ci.yml` does not run and the badge above is not current
+evidence. Until hosted runs return, the merge evidence is a local `./run.sh all`
+on the exact commit being merged; see [`docs/RUN_GUIDE.md`](docs/RUN_GUIDE.md).
+
 CEREBRUM: Case-Enabled Reasoning Engine with Bayesian Representations for Unified Modeling
 
 ## Status
@@ -122,7 +127,8 @@ uv pip install -e ".[all]"
 ### Testing
 
 All checks run through one entry point. `./run.sh` lists the arms; each arm is
-also what CI runs, so a local run and a CI run execute the same commands.
+also what the `ci` workflow is written to run, so a local run and a CI run use
+the same commands.
 
 ```bash
 ./run.sh setup        # create .venv from uv.lock (dev + llm extras)
