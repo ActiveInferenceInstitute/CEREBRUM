@@ -42,10 +42,18 @@ class TestComprehensiveVisualizer:
         assert os.path.exists(comp_viz.output_dir)
 
     def test_generate_all_visualizations(self, comp_viz, sim_data):
-        # We test this doesn't crash given the basic simulation data.
-        # Since ComprehensiveVisualizer saves animations internally, it might fail without a writer.
-        # So we'll run individual ones where we can mock or pass gracefully.
-        pass
+        # Animations need an available movie writer; tolerate that host limit in
+        # the same way the per-analysis tests below do, but require the first
+        # still-image dashboard to be written.
+        try:
+            comp_viz.generate_all_visualizations(sim_data)
+        except Exception as e:
+            if "MovieWriter" not in str(e) and "unknown file extension" not in str(e):
+                raise
+        produced = os.path.join(
+            comp_viz.neural_dir, "neural_activity_comprehensive.png"
+        )
+        assert os.path.getsize(produced) > 0
 
     def test_generate_case_analysis_visualizations(self, comp_viz, sim_data):
         # Even if animation doesn't save fully, it should not crash the core logic
