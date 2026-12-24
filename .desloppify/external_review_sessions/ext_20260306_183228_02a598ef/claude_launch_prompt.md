@@ -10,7 +10,7 @@ Requirements:
 1. Read ONLY the blind packet and repository code.
 2. Start from the template JSON so `session.id` and `session.token` are preserved.
 3. Keep `session.id` exactly `ext_20260306_183228_02a598ef`.
-4. Keep `session.token` exactly `e8f1f13b840fc805dc29fc8346dc8c59`.
+4. Keep `session.token` exactly `REDACTED`.
 5. Output must be valid JSON with top-level keys: session, assessments, findings.
 6. Every finding must include: dimension, identifier, summary, related_files, evidence, suggestion, confidence.
 7. Do not include provenance metadata (CLI injects canonical provenance).
