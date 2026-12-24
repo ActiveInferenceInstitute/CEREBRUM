@@ -1,7 +1,7 @@
 # External Blind Review Session
 
 Session id: ext_20260306_021719_2d295619
-Session token: 2750d6f213914b0efdd0f90a961926b7
+Session token: REDACTED
 Blind packet: /Users/4d/Documents/GitHub/CEREBRUM/.desloppify/review_packet_blind.json
 Template output: /Users/4d/Documents/GitHub/CEREBRUM/.desloppify/external_review_sessions/ext_20260306_021719_2d295619/review_result.template.json
 Claude launch prompt: /Users/4d/Documents/GitHub/CEREBRUM/.desloppify/external_review_sessions/ext_20260306_021719_2d295619/claude_launch_prompt.md
@@ -15,6 +15,6 @@ Happy path:
 Reviewer output requirements:
 1. Return JSON with top-level keys: session, assessments, findings.
 2. session.id must be `ext_20260306_021719_2d295619`.
-3. session.token must be `2750d6f213914b0efdd0f90a961926b7`.
+3. session.token must be `REDACTED`.
 4. Include findings with required schema fields (dimension/identifier/summary/related_files/evidence/suggestion/confidence).
 5. Use the blind packet only (no score targets or prior context).
