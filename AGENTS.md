@@ -43,8 +43,9 @@ uv pip install -e ".[all]"      # Install all optional dependencies
 - **Framework concepts (cold start):** `docs/README.md` — core spec, how-it-works,
   getting started, case system, and per-audience contributing guides.
 - **The gate:** `docs/RUN_GUIDE.md` and `./run.sh` — one entry point with
-  separately runnable arms (lint, types, docs, test, test-fast, gnn). CI runs
-  the same arms; there is no second copy of a command. Run `./run.sh all` before
+  separately runnable arms (lint, types, docs, test, test-fast, gnn). The `ci`
+  workflow is written to run the same arms; there is no second copy of a
+  command. Run `./run.sh all` before
   landing a change. Generated pages never hold hand-typed numbers:
   `docs/documentation-index.md` (`./run.sh docs-index`) and
   `docs/_generated/gate-metrics.md` (`./run.sh metrics`).
