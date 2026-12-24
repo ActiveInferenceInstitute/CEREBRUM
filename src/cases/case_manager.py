@@ -102,6 +102,10 @@ class CaseManager:
             
         Returns:
             Tuple of (source, target) models after transformation
+
+        Raises:
+            ValueError: The relationship type is not supported.
+            KeyError: A required case handler is not registered.
         """
         # Define transformations based on relationship types
         transformations = {
@@ -116,6 +120,11 @@ class CaseManager:
         
         if relationship_type in transformations:
             source_case, target_case = transformations[relationship_type]
+            # Check both registrations before either model can change case.
+            for case in (source_case, target_case):
+                if case not in self.case_handlers:
+                    raise KeyError(case)
+
             self.transform_case(source, source_case)
             self.transform_case(target, target_case)
             

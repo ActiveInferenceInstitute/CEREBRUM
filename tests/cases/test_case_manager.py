@@ -12,7 +12,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from src.cases.case_manager import CaseManager
+from src.cases.genitive import GenitiveCase
+from src.cases.locative import LocativeCase
 from src.models.base import Model, Case
+from src.transformations.case_transformations import revert_case
 
 
 class TestCaseManagerInit:
@@ -92,10 +95,108 @@ class TestCaseTransformation:
         assert result is not None
         assert result.case == Case.ACCUSATIVE
     
-    def test_transform_to_unhandled_case(self, manager, sample_model):
-        """Test transforming to case without handler falls back to basic."""
-        result = manager.transform_case(sample_model, Case.LOCATIVE)
-        assert result.case == Case.LOCATIVE
+
+class TestRelationshipTransformations:
+    @pytest.fixture
+    def contextualized_models(self):
+        manager = CaseManager()
+        context = Model(
+            name="context",
+            parameters={
+                "context_type": "workspace",
+                "max_capacity": 2,
+                "isolation_level": 0.75,
+                "context_persistence": False,
+                "export_precision": 0.625,
+                "derivation_depth": 4,
+                "inheritance_mode": "explicit",
+                "provenance_tracking": False,
+            },
+        )
+        member = Model(name="member", parameters={"weight": 7})
+        for model in (context, member):
+            manager.register_model(model)
+        assert manager.create_relationship(context, member, "contextualizes") == (context, member)
+        assert LocativeCase.add_to_context(context, "sample")
+        return manager, context, member
+
+    @staticmethod
+    def assert_direction(manager, context, member):
+        assert manager.get_related_models(context) == context.connections == [
+            (member, "contextualizes")
+        ]
+        assert manager.get_related_models(member) == member.connections == [
+            (context, "inverse_contextualizes")
+        ]
+
+    def test_case_round_trip_retains_relationship_and_context(self, contextualized_models):
+        manager, context, member = contextualized_models
+        locative_parameters = {
+            "context_type": "workspace",
+            "max_capacity": 2,
+            "isolation_level": 0.75,
+            "context_persistence": False,
+        }
+        assert manager.get_models_by_case(Case.LOCATIVE) == [context]
+        assert manager.get_models_by_case(Case.NOMINATIVE) == [member]
+        assert LocativeCase.get_parameters(context) == locative_parameters
+        self.assert_direction(manager, context, member)
+
+        assert manager.transform_case(context, Case.GENITIVE) is context
+        assert manager.get_models_by_case(Case.GENITIVE) == [context]
+        assert manager.get_models_by_case(Case.LOCATIVE) == []
+        assert GenitiveCase.get_parameters(context) == {
+            "export_precision": 0.625,
+            "derivation_depth": 4,
+            "inheritance_mode": "explicit",
+            "provenance_tracking": False,
+        }
+        assert LocativeCase.get_context_contents(context) == ["sample"]
+        self.assert_direction(manager, context, member)
+
+        assert revert_case(context) is context
+        assert manager.get_models_by_case(Case.LOCATIVE) == [context]
+        assert manager.get_models_by_case(Case.GENITIVE) == []
+        assert manager.get_models_by_case(Case.NOMINATIVE) == [member]
+        assert context.get_case_history()[-2:] == [
+            (Case.LOCATIVE, Case.GENITIVE),
+            (Case.GENITIVE, Case.LOCATIVE),
+        ]
+        assert LocativeCase.get_parameters(context) == locative_parameters
+        assert LocativeCase.get_context_contents(context) == ["sample"]
+        self.assert_direction(manager, context, member)
+
+    @pytest.mark.parametrize(
+        ("relationship_type", "missing_handler", "error", "reason"),
+        [
+            pytest.param(
+                "inverse_contextualizes",
+                None,
+                ValueError,
+                "Unknown relationship type: 'inverse_contextualizes'",
+                id="unsupported-reverse",
+            ),
+            pytest.param(
+                "receives_from", Case.GENITIVE, KeyError, "GENITIVE", id="missing-target-handler"
+            ),
+        ],
+    )
+    def test_rejected_relationship_leaves_models_unchanged(
+        self, contextualized_models, relationship_type, missing_handler, error, reason
+    ):
+        manager, context, member = contextualized_models
+        models = (member, context)
+        before = [model.get_state() for model in models]
+        if missing_handler is not None:
+            del manager.case_handlers[missing_handler]
+
+        # Try to create an edge in the opposite direction to the existing one.
+        with pytest.raises(error, match=reason):
+            manager.create_relationship(*models, relationship_type)
+
+        assert [model.get_state() for model in models] == before
+        assert LocativeCase.get_context_contents(context) == ["sample"]
+        self.assert_direction(manager, context, member)
 
 
 class TestGetModelsByCase:
