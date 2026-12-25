@@ -74,7 +74,7 @@ Commands live in `scripts/gate.py`; this table only says what each arm covers.
 same five steps the two CI jobs run between them.
 
 The `gnn` arm calls the shipped reader: the pin is `v6.0.0`
-(`574a43ed25670d52e1e6c0a8418ab25cb2f47041`), which contains
+(`fe5f9cc0d717e71e3855e0029843da4cc98ef3d4`), which contains
 `src/gnn/importers.py`, so `python -m gnn.importers check --repo .
 --require-pointer` runs from the interpreter the arm provisions and against the
 parser that pin names. The local reader the interim state carried — and the
