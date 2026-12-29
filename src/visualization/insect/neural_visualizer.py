@@ -53,16 +53,6 @@ class NeuralStructureVisualizer:
             insect: The insect model
             event_data: Event data from simulation
         """
-        # Extract neural activity from the event data or insect model
-        neural_activity = {}
-        
-        # Get activity from neural structures
-        for structure_name, structure in insect.neural_structure.items():
-            if hasattr(structure, 'activity') and isinstance(structure.activity, np.ndarray):
-                neural_activity[structure_name] = structure.activity.copy()
-            else:
-                neural_activity[structure_name] = np.zeros(10)  # Default
-        
         # Store the activity data
         if not hasattr(self, 'activity_history'):
             self.activity_history = deque(maxlen=1000)
@@ -73,7 +63,7 @@ class NeuralStructureVisualizer:
             'timestamp': event_data.get('timestamp', time.time()),
             'step': event_data.get('step', 0),
             'insect_id': event_data.get('insect_id', 'unknown'),
-            'neural_activity': neural_activity,
+            'neural_activity': insect.get_neural_activity(),
             'case': insect.current_case,
             'confidence': event_data.get('processed_data', {}).get('confidence', 0.0)
         }
@@ -458,16 +448,14 @@ class BrainActivityVisualizer:
         Returns:
             Matplotlib figure
         """
-        # Check for neural structures - handle both neural_structures and neural_structure
-        if hasattr(insect, 'neural_structures'):
-            structures = insect.neural_structures
-        elif hasattr(insect, 'neural_structure'):
-            structures = insect.neural_structure
-        else:
-            fig, ax = plt.subplots(figsize=self.figsize, dpi=self.dpi)
-            ax.text(0.5, 0.5, 'No neural structures available', ha='center', va='center', transform=ax.transAxes)
-            ax.set_title('Brain Activity')
-            return fig
+        # The model snapshot exposes internal activity. Older clients supply
+        # structure objects directly through either spelling of the mapping.
+        snapshot = getattr(insect, 'get_neural_activity', None)
+        structures = snapshot() if callable(snapshot) else None
+        if not structures:
+            structures = getattr(insect, 'neural_structures', None) or getattr(
+                insect, 'neural_structure', None
+            )
         
         if not structures:
             fig, ax = plt.subplots(figsize=self.figsize, dpi=self.dpi)
@@ -508,8 +496,9 @@ class BrainActivityVisualizer:
     
     def _plot_structure_activity(self, ax: plt.Axes, structure, name: str):
         """Plot activity for a single neural structure."""
-        # Handle both NeuralStructure and NeuralStructureProcessor
-        if hasattr(structure, 'get_activity'):
+        if isinstance(structure, np.ndarray):
+            activity = structure
+        elif hasattr(structure, 'get_activity'):
             activity = structure.get_activity()
         elif hasattr(structure, 'activity'):
             activity = structure.activity

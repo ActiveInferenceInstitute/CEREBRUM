@@ -22,21 +22,9 @@ from src.core.model import Case
 from src.models.insect.base import InsectModel, BehavioralState
 
 
-class _InsectCompat:
-    """Thin adapter adding current_case/position so simulation_logger APIs work."""
-    def __init__(self, model):
-        self._model = model
-    def __getattr__(self, name):
-        if name == "current_case":
-            return self._model.case
-        if name == "position":
-            return np.array([0.0, 0.0, 0.0])
-        return getattr(self._model, name)
-
-
 @pytest.fixture
 def insect():
-    return _InsectCompat(InsectModel(species="TestAnt"))
+    return InsectModel(species="TestAnt")
 
 
 @pytest.fixture
@@ -108,8 +96,13 @@ class TestInsectSimulationLogger:
         assert os.path.isdir(sim_logger.insect_log_dir)
 
     def test_log_event(self, sim_logger, insect):
+        insect.transform_case(Case.DATIVE)
+        insect.position[0] = 2.5
         sim_logger.log_event(insect, "test_event", {"detail": "test"})
         assert len(sim_logger.events) == 1
+        assert sim_logger.events[0].case is Case.DATIVE
+        assert sim_logger.events[0].insect_id == insect.species
+        assert sim_logger.events[0].position == [2.5, 0.0, 0.0]
         assert os.path.exists(sim_logger.event_log_file)
 
     def test_log_case_performance(self, sim_logger, insect):
@@ -156,7 +149,7 @@ class TestInsectSimulationLogger:
             pass
 
     def test_max_history(self, tmp_path):
-        insect = _InsectCompat(InsectModel(species="MaxAnt"))
+        insect = InsectModel(species="MaxAnt")
         logger = InsectSimulationLogger(output_dir=str(tmp_path), max_history=5)
         for i in range(10):
             logger.log_event(insect, "step", {"i": i})
@@ -223,6 +216,14 @@ class TestBehavioralLogger:
     def test_behavioral_analysis_empty(self, behavior_logger):
         analysis = behavior_logger.get_behavioral_analysis()
         assert analysis["behavior_sequences"] == {}
+
+    def test_constant_outcomes_do_not_divide_by_zero(self, behavior_logger):
+        for step in range(3):
+            behavior_logger.log_behavior_context("idle", {"step": step}, True, 1.0)
+        with np.errstate(invalid="raise", divide="raise"):
+            result = behavior_logger.get_behavioral_analysis()
+        factors = result["context_effectiveness"]["idle"]["context_analysis"]
+        assert factors["step"]["correlation_with_success"] == 0.0
 
     def test_behavioral_analysis_with_data(self, behavior_logger, insect):
         behavior_logger.log_behavior_sequence(

@@ -117,7 +117,7 @@ class InsectSimulationLogger:
         event = SimulationEvent(
             timestamp=time.time(),
             event_type=event_type,
-            insect_id=getattr(insect, 'species', 'unknown'),
+            insect_id=context.get('insect_id', getattr(insect, 'species', 'unknown')),
             case=insect.current_case,
             behavioral_state=insect.behavioral_state,
             position=getattr(insect, 'position', [0.0, 0.0, 0.0]).tolist() if hasattr(insect, 'position') else [0.0, 0.0, 0.0],
@@ -757,9 +757,14 @@ class BehavioralLogger:
                             # Ensure both arrays are numeric
                             values_array = np.array(values, dtype=float)
                             success_array = np.array([float(entry['success']) for entry in entries], dtype=float)
-                            correlation = np.corrcoef(values_array, success_array)[0, 1]
-                            if np.isnan(correlation):
+                            # Constant factors and uniform outcomes have no
+                            # defined correlation. Keep the existing fallback.
+                            if np.ptp(values_array) == 0 or np.ptp(success_array) == 0:
                                 correlation = 0.0
+                            else:
+                                correlation = np.corrcoef(values_array, success_array)[0, 1]
+                                if np.isnan(correlation):
+                                    correlation = 0.0
                         except (ValueError, TypeError, np.linalg.LinAlgError):
                             correlation = 0.0
                     else:
@@ -828,4 +833,4 @@ class BehavioralLogger:
                     ])
         
         logger.info(f"Exported behavioral report to {export_file}")
-        return export_file 
+        return export_file

@@ -30,14 +30,26 @@ class TestSpeciesCharacteristics:
         assert chars.size == 0.5
 
 
+@pytest.mark.parametrize("factory", [HoneybeeModel, AntModel, FruitFlyModel])
+def test_position_is_local_to_each_model(factory):
+    first, second = factory(), factory()
+    assert first.position.shape == (3,)
+    assert np.issubdtype(first.position.dtype, np.floating)
+    coordinates = np.array([2, 1, 0])
+    first.position = coordinates
+    first.position[0] += 0.5
+    np.testing.assert_array_equal(first.position, [2.5, 1.0, 0.0])
+    np.testing.assert_array_equal(coordinates, [2, 1, 0])
+    np.testing.assert_array_equal(second.position, np.zeros(3))
+    np.testing.assert_array_equal(first.behavioral_modules["navigation"]["current_position"], first.position)
+
+
 # ── HoneybeeModel ────────────────────────────────────────────────
 
 class TestHoneybeeModel:
     @pytest.fixture
     def bee(self):
-        b = HoneybeeModel()
-        b.position = np.zeros(3)
-        return b
+        return HoneybeeModel()
 
     def test_init(self, bee):
         assert bee.species == "Honeybee"
@@ -70,6 +82,12 @@ class TestHoneybeeModel:
         assert result['distance'] > 0
         assert 'waggle_duration' in result
 
+    def test_planar_waggle_dance_uses_current_height(self, bee):
+        bee.position[:] = [1.0, -1.0, 2.0]
+        info = bee.perform_waggle_dance(np.array([4.0, 3.0]), food_quality=0.5)
+        assert info["distance"] == pytest.approx(5.0)
+        np.testing.assert_allclose(bee.decode_waggle_dance(info), [4.0, 3.0, 2.0])
+
     def test_decode_waggle_dance(self, bee):
         food_loc = np.array([5.0, 5.0, 0.0])
         dance_info = bee.perform_waggle_dance(food_loc, food_quality=0.8)
@@ -78,14 +96,28 @@ class TestHoneybeeModel:
         assert decoded.shape == (3,)
         np.testing.assert_allclose(decoded[:2], food_loc[:2], atol=0.5)
 
-    def test_waggle_dance_roundtrip(self, bee):
-        food = np.array([3.0, 4.0, 0.0])
+    @pytest.mark.parametrize(
+        "origin, target",
+        [
+            ([0, 0, 0], [3, 4, 0]),
+            ([0, 0, 0], [3, 4, 12]),
+            ([2, -1, 7], [-1, 3, -5]),
+            ([2, -1, 7], [2, -1, 10]),
+            ([2, -1, 7], [2, -1, 7]),
+        ],
+    )
+    def test_waggle_dance_roundtrip(self, bee, origin, target):
+        bee.position = np.array(origin)
+        food = np.array(target)
         dance = bee.perform_waggle_dance(food, food_quality=0.95)
-        decoded = bee.decode_waggle_dance(dance)
-        # Distance should approximately match
-        expected_dist = np.linalg.norm(food - bee.position)
-        actual_dist = np.linalg.norm(decoded - bee.position)
-        assert abs(expected_dist - actual_dist) < 1.0
+        assert dance["distance"] == pytest.approx(np.linalg.norm(food - bee.position))
+        np.testing.assert_allclose(bee.decode_waggle_dance(dance), food, atol=1e-12)
+        np.testing.assert_array_equal(bee.position, origin)
+
+    def test_decode_legacy_planar_dance(self, bee):
+        bee.position[:] = [1.0, -1.0, 2.0]
+        dance = {"distance": 5.0, "direction": np.arctan2(4, 3)}
+        np.testing.assert_allclose(bee.decode_waggle_dance(dance), [4.0, 3.0, 2.0])
 
 
 # ── AntModel ──────────────────────────────────────────────────────
@@ -93,9 +125,7 @@ class TestHoneybeeModel:
 class TestAntModel:
     @pytest.fixture
     def ant(self):
-        a = AntModel()
-        a.position = np.zeros(3)
-        return a
+        return AntModel()
 
     def test_init(self, ant):
         assert ant.species == "Ant"
@@ -132,9 +162,7 @@ class TestAntModel:
 class TestFruitFlyModel:
     @pytest.fixture
     def fly(self):
-        f = FruitFlyModel()
-        f.position = np.zeros(3)
-        return f
+        return FruitFlyModel()
 
     def test_init(self, fly):
         assert fly.species == "FruitFly"

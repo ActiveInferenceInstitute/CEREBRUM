@@ -9,11 +9,14 @@ from typing import Dict, Any, Optional, List
 import time
 import numpy as np
 import logging
+from copy import deepcopy
 from dataclasses import dataclass, field
 from enum import Enum
+from functools import cached_property
 
 from ...core.active_inference import ActiveInferenceModel
 from ...core.model import Case
+from .neural_structures import AntennalLobe, OpticLobe, VentralNerveCord
 
 logger = logging.getLogger(__name__)
 
@@ -90,12 +93,12 @@ class InsectModel(ActiveInferenceModel):
         super().__init__(name=f"{species}_model", parameters=default_parameters)
         
         self.species = species
-        self.case = initial_case
         self.behavioral_state = initial_state
-        
-        # Initialize neural structures
-        self.neural_structures = self._initialize_neural_structures(neural_config or {})
-        
+        self._neural_config = neural_config or {}
+        self.neural_structures = self._initialize_neural_structures(self._neural_config)
+        # The case setter updates priorities in the structure map.
+        self.case = initial_case
+
         # Initialize case assignments
         self.case_assignments = self._initialize_case_assignments()
         
@@ -117,6 +120,46 @@ class InsectModel(ActiveInferenceModel):
         
         logger.info(f"Initialized {species} model with case {initial_case}")
     
+    @property
+    def current_case(self) -> Case:
+        """Expose the live case to simulation loggers and visualizers."""
+        return self.case
+
+    @property
+    def position(self) -> np.ndarray:
+        """The model's three-dimensional navigation coordinates."""
+        return self.behavioral_modules['navigation']['current_position']
+
+    @position.setter
+    def position(self, value: np.ndarray) -> None:
+        coordinates = np.asarray(value, dtype=float)
+        if coordinates.shape != (3,):
+            raise ValueError("position must contain three coordinates")
+        self.behavioral_modules['navigation']['current_position'][:] = coordinates
+
+    def _displacement_to(self, target: np.ndarray) -> np.ndarray:
+        """Treat a planar target as being at the model's current height."""
+        coordinates = np.asarray(target, dtype=float)
+        if coordinates.shape == (2,):
+            coordinates = np.append(coordinates, self.position[2])
+        if coordinates.shape != (3,):
+            raise ValueError("target must contain two or three coordinates")
+        return coordinates - self.position
+
+    # Species constructors supply their own processors. Build defaults only
+    # when needed, so a base model can process the same sensory modalities.
+    @cached_property
+    def optic_lobe(self) -> OpticLobe:
+        return OpticLobe(config=self._neural_config.get('optic_lobe'))
+
+    @cached_property
+    def antennal_lobe(self) -> AntennalLobe:
+        return AntennalLobe(config=self._neural_config.get('antennal_lobe'))
+
+    @cached_property
+    def ventral_nerve_cord(self) -> VentralNerveCord:
+        return VentralNerveCord(config=self._neural_config.get('ventral_nerve_cord'))
+
     def _initialize_neural_structures(self, config: Dict[str, Any]) -> Dict[str, Any]:
         """
         Initialize neural structures based on configuration.
@@ -252,7 +295,7 @@ class InsectModel(ActiveInferenceModel):
         # Navigation Module
         behavioral_modules['navigation'] = {
             'type': 'navigation',
-            'current_position': np.array([0.0, 0.0, 0.0]),
+            'current_position': np.zeros(3, dtype=float),
             'home_position': np.array([0.0, 0.0, 0.0]),
             'path_memory': [],
             'case_assignment': Case.NOMINATIVE,
@@ -396,9 +439,23 @@ class InsectModel(ActiveInferenceModel):
                 elif isinstance(structure, dict):
                     structure['priority'] = len(priority_list) - i
     
+    def get_neural_activity(self) -> Dict[str, np.ndarray]:
+        """Snapshot initialized processors without constructing any for visualization."""
+        activity = {}
+        for name, entry in self.neural_structure.items():
+            processor = vars(self).get(name) if isinstance(entry, dict) else entry
+            if hasattr(processor, 'get_activity'):
+                activity[name] = processor.get_activity()
+            elif isinstance(getattr(processor, 'activity', None), np.ndarray):
+                activity[name] = processor.activity.copy()
+        return activity
+
     def process_sensory_input(self, input_data: SensoryInput) -> Dict[str, Any]:
         """
-        Process incoming sensory data through appropriate cases.
+        Process visual, olfactory, pheromonal and mechanosensory data.
+
+        Each supplied array is flattened, then zero-padded or truncated to the
+        processor's input dimension. History retains the original input values.
         
         Args:
             input_data: Structured sensory input
@@ -408,13 +465,23 @@ class InsectModel(ActiveInferenceModel):
         """
         start_time = time.time()
 
-        self.sensory_history.append(input_data)
+        # Callers may reuse both the envelope and any of its array buffers.
+        self.sensory_history.append(deepcopy(input_data))
         processed_data = {}
 
-        def _process(structure_name: str, data: np.ndarray, key: str):
-            structure = self.neural_structure.get(structure_name)
-            if structure is not None and hasattr(structure, 'process_input'):
-                processed_data[key] = structure.process_input(data)
+        def _process(structure_name: str, data: np.ndarray, key: str) -> None:
+            # The visualization map normally holds metadata, but it can also
+            # contain an explicitly supplied processor.
+            entry = self.neural_structure[structure_name]
+            processor = getattr(self, structure_name) if isinstance(entry, dict) else entry
+            values = np.asarray(data, dtype=float).ravel()
+            size = getattr(processor, 'input_dim', values.size)
+            if values.size < size:
+                values = np.pad(values, (0, size - values.size))
+            output = processor.process_input(values[:size])
+            processed_data[key] = output
+            if isinstance(entry, dict):
+                entry['activity'] = output.copy()
 
         if input_data.visual is not None:
             _process('optic_lobe', input_data.visual, 'visual')

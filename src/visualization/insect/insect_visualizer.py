@@ -108,20 +108,14 @@ class InsectVisualizer:
         self.behavioral_history.append({
             'state': insect.behavioral_state,
             'timestamp': timestamp,
-            'position': getattr(insect, 'position', np.zeros(3))
+            'position': insect.position.copy()
         })
         
-        # Record neural activity if available
-        if hasattr(insect, 'neural_structures'):
-            neural_activity = {}
-            for name, structure in insect.neural_structures.items():
-                if hasattr(structure, 'get_activity'):
-                    neural_activity[name] = structure.get_activity()
-            self.neural_activity_history.append({
-                'activity': neural_activity,
-                'timestamp': timestamp
-            })
-        
+        self.neural_activity_history.append({
+            'activity': insect.get_neural_activity(),
+            'timestamp': timestamp
+        })
+
         # Update statistics
         self.case_statistics[insect.current_case] += 1
         self.behavioral_statistics[insect.behavioral_state] += 1
@@ -505,8 +499,8 @@ class InsectSimulationVisualizer(InsectVisualizer):
     Specialized visualizer for insect simulation scenarios.
     """
     
-    def __init__(self, config: Optional[VisualizationConfig] = None):
-        super().__init__(config)
+    def __init__(self, config: Optional[VisualizationConfig] = None, output_dir: Optional[str] = None):
+        super().__init__(config, output_dir=output_dir)
         self.simulation_data = {}
     
     def visualize_simulation_state(self, insects: List[InsectModel], 

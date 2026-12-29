@@ -1,7 +1,7 @@
 """
 Extended tests for insect/base.py to raise coverage from 75% → 90%.
 Covers: process_sensory_input, compute_free_energy, update_beliefs,
-InsectActiveInferenceModel, and NeuralStructureProcessor.
+InsectActiveInferenceModel, and sensory input handling.
 """
 
 import numpy as np
@@ -13,48 +13,103 @@ from src.models.insect.base import (
     SensoryInput,
 )
 from src.core.model import Case
+from src.models.insect.neural_structures import AntennalLobe, OpticLobe
+from src.models.insect.species import AntModel, FruitFlyModel, HoneybeeModel
 
 
 class TestInsectModelSensoryProcessing:
-    """Cover L475-522: process_sensory_input."""
-
-    def test_sensory_with_visual(self):
-        insect = InsectModel(species="ant")
-        si = SensoryInput(visual=np.random.rand(200))
-        result = insect.process_sensory_input(si)
-        assert isinstance(result, dict)
+    @pytest.mark.parametrize("factory", [lambda: InsectModel("test"), HoneybeeModel, AntModel, FruitFlyModel])
+    def test_routes_each_modality_to_its_processor(self, factory):
+        insect = factory()
+        inputs = SensoryInput(
+            visual=np.arange(10).reshape(2, 5),
+            olfactory=np.arange(305),
+            pheromonal=np.linspace(-1, 1, 300),
+            mechanosensory=np.arange(4),
+        )
+        # Compare with the actual model's processors, with only their noise disabled.
+        for structure in (insect.optic_lobe, insect.antennal_lobe, insect.ventral_nerve_cord):
+            structure.case_parameters["noise_level"] = 0
+        expected = {
+            "visual": insect.optic_lobe.process_input(np.pad(np.arange(10.0), (0, 390))),
+            "olfactory": insect.antennal_lobe.process_input(np.arange(300.0)),
+            "pheromonal": insect.antennal_lobe.process_input(inputs.pheromonal.copy()),
+            "mechanosensory": insect.ventral_nerve_cord.process_input(np.pad(np.arange(4.0), (0, 116))),
+        }
+        result = insect.process_sensory_input(inputs)
+        assert result.keys() == expected.keys()
+        for key, reference in expected.items():
+            assert np.isfinite(result[key]).all()
+            np.testing.assert_allclose(result[key], reference)
         assert len(insect.sensory_history) == 1
+        np.testing.assert_array_equal(insect.sensory_history[0].pheromonal, np.linspace(-1, 1, 300))
+        assert len(insect.performance_metrics["sensory_processing_time"]) == 1
 
-    def test_sensory_with_olfactory(self):
-        insect = InsectModel(species="ant")
-        si = SensoryInput(olfactory=np.random.rand(30))
-        result = insect.process_sensory_input(si)
-        assert isinstance(result, dict)
+    def test_only_supplied_modalities_are_processed(self):
+        insect = InsectModel("test")
+        assert insect.process_sensory_input(SensoryInput()) == {}
+        outputs = insect.process_sensory_input(SensoryInput(visual=np.ones(10)))
+        assert set(outputs) == {"visual"}
+        assert outputs["visual"].shape == (200,)
+        assert len(insect.sensory_history) == 2
 
-    def test_sensory_with_pheromonal(self):
-        insect = InsectModel(species="ant")
-        si = SensoryInput(pheromonal=np.random.rand(30))
-        result = insect.process_sensory_input(si)
-        assert isinstance(result, dict)
+    def test_history_snapshots_reused_input_and_all_sensory_buffers(self):
+        insect = HoneybeeModel()
+        buffer = np.arange(24).reshape(4, 6)
+        fields = ("visual", "olfactory", "pheromonal", "mechanosensory", "thermal", "gustatory")
+        sample = SensoryInput(**{name: buffer[:, i] for i, name in enumerate(fields)}, timestamp=1.0)
+        insect.process_sensory_input(sample)
+        buffer.fill(42)
+        sample.timestamp = 2.0
+        sample.thermal = None
+        insect.process_sensory_input(sample)
+        buffer.fill(-1)
 
-    def test_sensory_with_mechanosensory(self):
-        insect = InsectModel(species="ant")
-        si = SensoryInput(mechanosensory=np.random.rand(60))
-        result = insect.process_sensory_input(si)
-        assert isinstance(result, dict)
+        first, second = insect.sensory_history
+        assert (first.timestamp, second.timestamp) == (1.0, 2.0)
+        for i, name in enumerate(fields):
+            np.testing.assert_array_equal(getattr(first, name), np.arange(i, 24, 6))
+            if name != "thermal":
+                np.testing.assert_array_equal(getattr(second, name), np.full(4, 42))
+        assert second.thermal is None
 
-    def test_sensory_error_handling(self):
-        """Neural structures are dicts → process_input errors → returns {}."""
-        insect = InsectModel(species="ant")
-        si = SensoryInput(visual=np.zeros(200))
-        result = insect.process_sensory_input(si)
-        assert isinstance(result, dict)
-        # Error path, so metrics may not be updated
-        assert len(insect.sensory_history) == 1
+    @pytest.mark.parametrize("processor", [AntennalLobe, OpticLobe])
+    @pytest.mark.parametrize("dtype", [int, float])
+    def test_gain_preserves_caller_buffer_and_accepts_readonly_views(self, processor, dtype):
+        structure = processor()
+        structure.case_parameters["noise_level"] = 0
+        buffer = np.arange(2 * structure.input_dim, dtype=dtype)
+        original = buffer.copy()
+        values = buffer[::2]
+        first = structure.process_input(values)
+        np.testing.assert_array_equal(buffer, original)
+        values.flags.writeable = False
+        second = structure.process_input(values)
+        np.testing.assert_array_equal(buffer, original)
+        assert np.issubdtype(first.dtype, np.floating)
+        assert first.shape == (structure.output_dim,)
+        assert np.isfinite(first).all()
+        np.testing.assert_allclose(first, second)
+        # Applying the gain before processing must have the same effect exactly once.
+        gain = structure.case_parameters["sensory_gain"]
+        structure.case_parameters["sensory_gain"] = 1.0
+        np.testing.assert_allclose(first, structure.process_input(original[::2] * gain))
 
 
 class TestInsectModelCaseTransformations:
-    """Cover L327-473: case transformations."""
+    def test_current_case_tracks_transitions_and_reversal(self):
+        insect = InsectModel("test", initial_case=Case.ACCUSATIVE)
+        assert insect.current_case is Case.ACCUSATIVE
+        with pytest.raises(AttributeError):
+            insect.current_case = Case.DATIVE
+        assert not insect.transform_case(Case.VOCATIVE)
+        assert insect.current_case is Case.ACCUSATIVE
+        assert insect.transform_case(Case.DATIVE)
+        assert insect.transform_case(Case.DATIVE)
+        assert insect.current_case is insect.case is Case.DATIVE
+        assert insect.get_performance_summary()["case_transformations"] == 1
+        insect.revert()
+        assert insect.current_case is Case.ACCUSATIVE
 
     def test_all_valid_transitions(self):
         insect = InsectModel(species="ant")

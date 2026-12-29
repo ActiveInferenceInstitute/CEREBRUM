@@ -643,8 +643,8 @@ class AntennalLobe(NeuralStructure):
         noise = self.case_parameters['noise_level']
         sensory_gain = self.case_parameters.get('sensory_gain', 1.0)
         
-        # Apply sensory gain
-        input_data *= sensory_gain
+        # Scale a floating-point result without writing into the caller's buffer.
+        input_data = np.asarray(input_data, dtype=float) * sensory_gain
         
         # Process through glomeruli
         glomerular_output = self.glomeruli.process(input_data, self.odor_receptors)
@@ -830,8 +830,8 @@ class OpticLobe(NeuralStructure):
         noise = self.case_parameters['noise_level']
         sensory_gain = self.case_parameters.get('sensory_gain', 1.0)
         
-        # Apply sensory gain
-        input_data *= sensory_gain
+        # Scale a floating-point result without writing into the caller's buffer.
+        input_data = np.asarray(input_data, dtype=float) * sensory_gain
         
         # Process through lamina (primary visual processing)
         lamina_output = self.lamina.process(input_data)

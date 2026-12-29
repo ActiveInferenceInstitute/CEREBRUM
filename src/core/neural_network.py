@@ -7,6 +7,16 @@ from src.core.model import Case, Model
 
 logger = logging.getLogger(__name__)
 
+
+class _ClippedValues:
+    """Keep the local derivative of a symmetric clip alongside its forward values."""
+
+    def __init__(self, raw: np.ndarray, limit: float):
+        self.values = np.clip(raw, -limit, limit)
+        # At an exact boundary, retain the derivative from inside the interval.
+        self.unclipped = raw == self.values
+
+
 class NeuralNetworkModel(Model):
     """
     Neural Network model in the CEREBRUM framework.
@@ -172,7 +182,7 @@ class NeuralNetworkModel(Model):
             return x
     
     def _activation_derivative(self, x: np.ndarray) -> np.ndarray:
-        """Compute the derivative of the activation function."""
+        """Compute the hidden activation derivative at a pre-activation input."""
         if self.activation == 'relu':
             return np.where(x > 0, 1, 0)
         elif self.activation == 'sigmoid':
@@ -183,220 +193,134 @@ class NeuralNetworkModel(Model):
         else:
             return np.ones_like(x)
     
-    def _forward_with_activations(self, X: np.ndarray) -> Tuple[np.ndarray, List[np.ndarray]]:
-        """
-        Perform forward pass through the network and return activations.
-        
-        Args:
-            X: Input data of shape (n_samples, n_features)
-            
-        Returns:
-            Tuple containing predictions and list of activations at each layer
-        """
-        # Input layer
-        activations = [X]  # Store original inputs
-        current_activation = X
-        
-        # Process each hidden layer
-        for i in range(len(self.weights) - 1):
-            # Linear transformation
-            z = np.dot(current_activation, self.weights[i]) + self.biases[i]
-            
-            # Apply activation function
-            if self.activation == 'relu':
-                a = np.maximum(0, z)  # ReLU activation
-            elif self.activation == 'sigmoid':
-                a = 1 / (1 + np.exp(-z))  # Sigmoid activation
-            elif self.activation == 'tanh':
-                a = np.tanh(z)  # Tanh activation
-            else:
-                a = z  # Linear activation (default)
-            
-            # Store activation for this layer and update current activation
-            activations.append(a)
-            current_activation = a
-        
-        # Output layer followed by the configured output activation.
-        output = np.dot(current_activation, self.weights[-1]) + self.biases[-1]
-        if self.output_activation == 'softmax':
-            shifted = output - np.max(output, axis=1, keepdims=True)
-            exp_scores = np.exp(shifted)
-            output = exp_scores / np.sum(exp_scores, axis=1, keepdims=True)
-        elif self.output_activation == 'sigmoid':
-            output = 1 / (1 + np.exp(-output))
-        activations.append(output)
-        
-        return output, activations
-    
-    def _backward_with_metrics(self, X: np.ndarray, y: np.ndarray, y_pred: np.ndarray) -> Tuple[List[np.ndarray], List[np.ndarray]]:
-        """
-        Perform backward pass with gradient computation and return metrics.
-        
-        Args:
-            X: Input data of shape (n_samples, n_features)
-            y: Target values of shape (n_samples, n_outputs)
-            y_pred: Predicted values from forward pass
-            
-        Returns:
-            Tuple containing list of weight updates and list of gradients
-        """
-        n_samples = X.shape[0]
-        
-        # Get all activations from forward pass
-        _, activations = self._forward_with_activations(X)
-        
-        # Initialize empty arrays for gradients and weight updates
-        gradients: List[np.ndarray] = []
-        weight_updates: List[np.ndarray] = []
-        
-        # Output layer error
-        if self.output_activation == 'softmax':
-            # Assumes y is one-hot encoded if output_dim > 1
-            # The gradient is simplified for Softmax + Categorical Cross Entropy
-            d_output = (y_pred - y) / n_samples
-        else: # Assumes linear output and MSE loss
-            d_output = 2 * (y_pred - y) / n_samples
-        
-        # Gradient calculation for each layer, starting from the output layer
-        current_gradient = d_output
-        
-        # Process each layer in reverse order
-        for i in range(len(self.weights) - 1, -1, -1):
-            # Current layer's activation (input to this layer)
-            current_activation = activations[i]
-            
-            # Calculate weight gradients for this layer
-            d_weights = np.dot(current_activation.T, current_gradient)
-            d_biases = np.sum(current_gradient, axis=0)
-            
-            # Store gradients
-            gradients.insert(0, d_weights)  # Insert at front to maintain layer order
-            
-            # Placeholder for weight update calculation if needed for metrics
-            # In current tests, this metric isn't directly used, 
-            # and actual updates happen in train/fit method.
-            # Simple GD update calculation shown for potential future metric use:
-            # update = learning_rate * d_weights 
-            # weight_updates.insert(0, update) 
-            pass # Avoid calculating updates here if not strictly needed for metrics
-            
-            # Propagate gradient to the previous layer
-            if i > 0:  # Don't propagate beyond the input layer
-                # Gradient w.r.t. pre-activation
-                d_preact = np.dot(current_gradient, self.weights[i].T)
-                
-                # Apply activation function derivative
-                # Use self.activation (the canonical attribute) rather than
-                # self.hyperparameters, which does not exist on this class.
-                if self.activation == "relu":
-                    # ReLU derivative: 1 if x > 0, 0 otherwise
-                    d_act = (activations[i] > 0).astype(float)
-                    current_gradient = d_preact * d_act
-                elif self.activation == "sigmoid":
-                    # Sigmoid derivative: sigmoid(x) * (1 - sigmoid(x))
-                    d_act = activations[i] * (1 - activations[i])
-                    current_gradient = d_preact * d_act
-                elif self.activation == "tanh":
-                    # Tanh derivative: 1 - tanh(x)²
-                    d_act = 1 - np.tanh(activations[i])**2
-                    current_gradient = d_preact * d_act
-                else:
-                    # Linear activation derivative: 1
-                    current_gradient = d_preact
-        
-        return weight_updates, gradients
-    
-    def forward(self, inputs: np.ndarray) -> Tuple[np.ndarray, List[np.ndarray]]:
-        """
-        Forward pass through the network.
-        
-        Args:
-            inputs: Input features of shape (batch_size, input_dim)
-            
-        Returns:
-            Tuple of (outputs, activations)
-        """
+    def _forward_pass(self, inputs: np.ndarray) -> Tuple[List[np.ndarray], List[_ClippedValues]]:
+        """Cache clipped pre-activations and their masks for each layer."""
         activations = [inputs]
-        current_activation = inputs
-        
-        # Process through hidden layers
-        for i in range(len(self.hidden_dims)):
-            z = np.dot(current_activation, self.weights[i]) + self.biases[i]
-            # Clip to prevent overflow in activation function
-            z = np.clip(z, -500, 500)
-            current_activation = self._activation_function(z)
-            activations.append(current_activation)
-        
-        # Output layer followed by the configured output activation.
-        z_out = np.dot(current_activation, self.weights[-1]) + self.biases[-1]
-        z_out = np.clip(z_out, -1e10, 1e10)
+        preactivations = []
+        for weights, bias in zip(self.weights[:-1], self.biases[:-1]):
+            z = _ClippedValues(activations[-1] @ weights + bias, 500)
+            preactivations.append(z)
+            activations.append(self._activation_function(z.values))
+
+        output_layer = _ClippedValues(activations[-1] @ self.weights[-1] + self.biases[-1], 1e10)
+        preactivations.append(output_layer)
+        logits = output_layer.values
         if self.output_activation == 'softmax':
-            shifted = z_out - np.max(z_out, axis=1, keepdims=True)
+            shifted = logits - np.max(logits, axis=1, keepdims=True)
             exp_scores = np.exp(shifted)
             output = exp_scores / np.sum(exp_scores, axis=1, keepdims=True)
         elif self.output_activation == 'sigmoid':
-            output = 1 / (1 + np.exp(-z_out))
+            output = 1 / (1 + np.exp(-logits))
         else:
-            output = z_out
+            output = logits
         activations.append(output)
-        
-        return output, activations
-    
-    def backward(self, inputs: np.ndarray, targets: np.ndarray, learning_rate: float = 0.01) -> Dict[str, Any]:
-        """
-        Backward pass for gradient computation and weight updates.
-        
-        Args:
-            inputs: Input features
-            targets: Target values
-            learning_rate: Learning rate for updates
-            
-        Returns:
-            Dictionary with loss and gradients
-        """
-        # Forward pass
-        outputs, activations = self.forward(inputs)
-        
-        # Compute loss (mean squared error) with numerical stability
-        diff = np.clip(outputs - targets, -1e10, 1e10)  # Prevent extreme values
-        loss = np.mean(diff ** 2)
-        
-        # Initialize gradients
-        weight_grads = [np.zeros_like(w) for w in self.weights]
-        bias_grads = [np.zeros_like(b) for b in self.biases]
-        
-        # Derivative of the declared mean-squared-error loss. For a softmax
-        # output, apply the Jacobian-vector product after the MSE derivative.
-        delta = 2.0 * diff / diff.size
-        if self.output_activation == 'softmax':
-            probabilities = outputs
-            projection = np.sum(delta * probabilities, axis=1, keepdims=True)
-            delta = probabilities * (delta - projection)
+        return activations, preactivations
+
+    def forward(self, inputs: np.ndarray) -> Tuple[np.ndarray, List[np.ndarray]]:
+        """Return predictions and activations, including the inputs and outputs."""
+        activations, _ = self._forward_pass(inputs)
+        return activations[-1], activations
+
+    def _forward_with_activations(self, X: np.ndarray) -> Tuple[np.ndarray, List[np.ndarray]]:
+        """Use the same forward pass for metrics as for training."""
+        return self.forward(X)
+
+    def _backpropagate(
+        self, activations: List[np.ndarray], preactivations: List[_ClippedValues], delta: np.ndarray
+    ) -> Tuple[List[np.ndarray], List[np.ndarray]]:
+        """Propagate a logit gradient without updating parameters or training state."""
+        weight_grads = []
+        bias_grads = []
         delta = np.clip(delta, -1e5, 1e5)
-        
-        # Backpropagate through layers
         for layer in reversed(range(len(self.weights))):
-            # Gradient for weights with clipping
-            grad = np.dot(activations[layer].T, delta)
-            weight_grads[layer] = np.clip(grad, -1e5, 1e5)
-            # Gradient for biases
-            bias_grads[layer] = np.clip(np.sum(delta, axis=0), -1e5, 1e5)
-            
-            # Propagate error to previous layer (if not at input layer)
+            # A saturated value is locally constant, even for a positive ReLU.
+            delta = np.where(preactivations[layer].unclipped, delta, 0.0)
+            weight_grads.append(np.clip(activations[layer].T @ delta, -1e5, 1e5))
+            bias_grads.append(np.clip(np.sum(delta, axis=0), -1e5, 1e5))
             if layer > 0:
-                delta = np.dot(delta, self.weights[layer].T)
-                # Clip delta to prevent overflow
-                delta = np.clip(delta, -1e5, 1e5)
-                # Apply derivative of activation function
-                delta = delta * self._activation_derivative(activations[layer])
-        
+                delta = np.clip(delta @ self.weights[layer].T, -1e5, 1e5)
+                delta *= self._activation_derivative(preactivations[layer - 1].values)
+        return weight_grads[::-1], bias_grads[::-1]
+
+    @staticmethod
+    def _mse_loss_and_gradient(outputs: np.ndarray, targets: np.ndarray) -> Tuple[float, np.ndarray]:
+        """Differentiate the same bounded residual used in the reported MSE."""
+        residual = _ClippedValues(outputs - targets, 1e10)
+        loss = np.mean(residual.values ** 2)
+        gradient = 2.0 * residual.values / residual.values.size
+        return loss, np.where(residual.unclipped, gradient, 0.0)
+
+    @staticmethod
+    def _cross_entropy_gradient(probabilities: np.ndarray, targets: np.ndarray) -> np.ndarray:
+        """Differentiate the reported loss even when a row sums only approximately to one."""
+        mass = np.sum(targets, axis=1, keepdims=True, dtype=np.result_type(probabilities, targets))
+        return (probabilities * mass - targets) / len(probabilities)
+
+    def _backward_with_metrics(
+        self, X: np.ndarray, y: np.ndarray, y_pred: np.ndarray
+    ) -> Tuple[List[np.ndarray], List[np.ndarray]]:
+        """Return weight gradients for softmax cross-entropy or linear MSE, without updates."""
+        activations, preactivations = self._forward_pass(X)
+        if self.output_activation == 'softmax':
+            delta = self._cross_entropy_gradient(y_pred, y)
+        else:
+            _, delta = self._mse_loss_and_gradient(y_pred, y)
+        gradients, _ = self._backpropagate(activations, preactivations, delta)
+        return [], gradients
+
+    def _validate_loss(self, loss_function: str, targets: np.ndarray, n_samples: int) -> None:
+        """Reject an invalid objective or target distribution before the first update."""
+        if loss_function == 'mse':
+            return
+        if loss_function != 'categorical_crossentropy':
+            raise ValueError(f"Unknown loss_function {loss_function!r}")
+        if self.output_activation != 'softmax':
+            raise ValueError("categorical_crossentropy requires softmax outputs")
+        if targets.shape != (n_samples, self.output_dim):
+            raise ValueError("categorical_crossentropy requires one target per sample and class")
+        if (
+            not np.isfinite(targets).all()
+            or (targets < 0).any()
+            or not np.allclose(targets.sum(axis=1), 1.0)
+        ):
+            raise ValueError("categorical_crossentropy targets must be probability distributions")
+
+    def backward(
+        self, inputs: np.ndarray, targets: np.ndarray, learning_rate: float = 0.01,
+        loss_function: str = 'mse',
+    ) -> Dict[str, Any]:
+        """Update parameters and return the selected loss, weight gradients and bias gradients.
+
+        Categorical cross-entropy expects softmax outputs and a target distribution
+        per sample. MSE averages over every sample and output.
+        """
+        self._validate_loss(loss_function, targets, len(inputs))
+        activations, preactivations = self._forward_pass(inputs)
+        outputs = activations[-1]
+        if loss_function == 'categorical_crossentropy':
+            # Work in logit space even if a target class probability underflows to zero.
+            logits = preactivations[-1].values
+            shifted = logits - np.max(logits, axis=1, keepdims=True)
+            log_probs = shifted - np.log(np.sum(np.exp(shifted), axis=1, keepdims=True))
+            loss = -np.mean(np.sum(targets * log_probs, axis=1))
+            delta = self._cross_entropy_gradient(outputs, targets)
+        else:
+            loss, delta = self._mse_loss_and_gradient(outputs, targets)
+            if self.output_activation == 'softmax':
+                # Jacobian-vector product for MSE applied to softmax probabilities.
+                projection = np.sum(delta * outputs, axis=1, keepdims=True)
+                delta = outputs * (delta - projection)
+
+        weight_grads, bias_grads = self._backpropagate(activations, preactivations, delta)
+
         # Update weights and biases
         for i in range(len(self.weights)):
             self.weights[i] -= learning_rate * weight_grads[i]
             self.biases[i] -= learning_rate * bias_grads[i]
         
-        # Record loss (use inf-safe value)
-        self.loss_history.append(float(np.clip(loss, 0, 1e10)))
+        # Preserve the MSE history bound. Logit differences can legitimately exceed it.
+        recorded_loss = np.clip(loss, 0, 1e10) if loss_function == 'mse' else loss
+        self.loss_history.append(float(recorded_loss))
         self.training_examples_seen += len(inputs)
         
         return {
@@ -433,7 +357,8 @@ class NeuralNetworkModel(Model):
             epochs: Number of training epochs
             learning_rate: Learning rate for updates
             batch_size: Batch size for mini-batch training
-            loss_function: Loss function to use ('mse', 'categorical_crossentropy')
+            loss_function: 'mse' or 'categorical_crossentropy'. The latter requires
+                softmax outputs and one-hot or probability targets of shape (samples, classes).
             verbose: Whether to print training progress
             
         Returns:
@@ -444,6 +369,7 @@ class NeuralNetworkModel(Model):
             return {"status": "error", "message": f"Training not allowed in {self._case.value} case"}
         
         n_samples = len(inputs)
+        self._validate_loss(loss_function, targets, n_samples)
         losses = []
         
         for epoch in range(epochs):
@@ -457,7 +383,9 @@ class NeuralNetworkModel(Model):
                 batch_inputs = inputs_shuffled[i:i+batch_size]
                 batch_targets = targets_shuffled[i:i+batch_size]
                 
-                result = self.backward(batch_inputs, batch_targets, learning_rate)
+                result = self.backward(
+                    batch_inputs, batch_targets, learning_rate, loss_function=loss_function
+                )
                 losses.append(result["loss"])
             
             # Log progress
@@ -645,7 +573,8 @@ class NeuralNetworkModel(Model):
                 data["targets"], 
                 epochs=epochs, 
                 learning_rate=learning_rate,
-                batch_size=batch_size
+                batch_size=batch_size,
+                loss_function=data.get("loss_function", "mse"),
             )
             
             return {
@@ -807,4 +736,4 @@ class NeuralNetworkModel(Model):
                 "status": "error",
                 "message": f"Unknown query type: {query_type}",
                 "model_case": Case.VOCATIVE.value
-            } 
+            }

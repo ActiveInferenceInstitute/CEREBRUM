@@ -16,20 +16,13 @@ from src.visualization.insect.insect_visualizer import (
     InsectVisualizer,
     InsectSimulationVisualizer,
 )
-from src.models.insect.base import InsectModel, BehavioralState
+from src.models.insect.base import InsectModel, BehavioralState, SensoryInput
+from src.models.insect.species import HoneybeeModel
+from src.visualization.insect.neural_visualizer import (
+    BrainActivityVisualizer,
+    NeuralStructureVisualizer,
+)
 from src.core.model import Case
-
-
-class _InsectCompat:
-    """Adapter adding attributes that visualization code expects."""
-    def __init__(self, model):
-        self._model = model
-    def __getattr__(self, name):
-        if name == "current_case":
-            return self._model.case
-        if name == "position":
-            return np.array([0.0, 0.0, 0.0])
-        return getattr(self._model, name)
 
 
 @pytest.fixture
@@ -44,7 +37,7 @@ def visualizer(config, tmp_path):
 
 @pytest.fixture
 def insect():
-    return _InsectCompat(InsectModel(species="TestAnt"))
+    return InsectModel(species="TestAnt")
 
 
 class TestVisualizationConfig:
@@ -65,6 +58,25 @@ class TestVisualizationConfig:
         assert BehavioralState.FORAGING in cfg.behavioral_colors
 
 
+def test_brain_activity_plots_initialized_species_processors():
+    bee = HoneybeeModel()
+    bee.process_sensory_input(SensoryInput(visual=np.arange(10), olfactory=np.arange(20)))
+    expected = bee.get_neural_activity()
+    np.testing.assert_array_equal(expected["optic_lobe"], bee.optic_lobe.get_activity())
+    # The visualization metadata holds processed outputs, which can differ
+    # from the activity recorded inside a processor.
+    bee.neural_structures["optic_lobe"]["activity"].fill(-1.0)
+    fig = BrainActivityVisualizer(figsize=(8, 6), dpi=50).visualize_brain_activity(bee)
+    try:
+        panels = {ax.get_title(): ax for ax in fig.axes if ax.get_visible()}
+        assert panels.keys() == expected.keys()
+        for name, activity in expected.items():
+            np.testing.assert_array_equal(panels[name].lines[0].get_ydata(), activity)
+        assert "ventral_nerve_cord" not in vars(bee)
+    finally:
+        plt.close(fig)
+
+
 class TestInsectVisualizer:
     def test_init(self, visualizer):
         assert visualizer is not None
@@ -72,8 +84,29 @@ class TestInsectVisualizer:
 
     def test_update_history(self, visualizer, insect):
         visualizer.update_history(insect, timestamp=0.0)
+        insect.transform_case(Case.ACCUSATIVE)
         visualizer.update_history(insect, timestamp=1.0)
-        assert len(visualizer.case_history) >= 1 or len(visualizer.behavioral_history) >= 1
+        assert [entry["case"] for entry in visualizer.case_history] == [
+            Case.NOMINATIVE, Case.ACCUSATIVE,
+        ]
+
+    def test_history_captures_real_activity_and_position(self, visualizer):
+        insect = HoneybeeModel()
+        insect.process_sensory_input(SensoryInput(visual=np.arange(10)))
+        activity = insect.optic_lobe.get_activity()
+        tracker = NeuralStructureVisualizer()
+        tracker.track_activity(insect, {"step": 0})
+        visualizer.update_history(insect, timestamp=0.0)
+        insect.optic_lobe.current_activity.fill(-1.0)
+        insect.position += np.ones(3)
+        snapshots = [
+            tracker.activity_history[0]["neural_activity"],
+            visualizer.neural_activity_history[0]["activity"],
+        ]
+        for snapshot in snapshots:
+            np.testing.assert_array_equal(snapshot["optic_lobe"], activity)
+            assert "ventral_nerve_cord" not in snapshot
+        np.testing.assert_array_equal(visualizer.behavioral_history[0]["position"], np.zeros(3))
 
     def test_visualize_case_transitions(self, visualizer, insect):
         for t in range(5):
@@ -122,14 +155,14 @@ class TestInsectVisualizer:
 
 
 class TestInsectSimulationVisualizer:
-    def test_init(self, config):
-        viz = InsectSimulationVisualizer(config=config)
+    def test_init(self, config, tmp_path):
+        viz = InsectSimulationVisualizer(config=config, output_dir=str(tmp_path))
         assert viz is not None
 
-    def test_visualize_simulation_state(self, config):
-        viz = InsectSimulationVisualizer(config=config)
-        insect1 = _InsectCompat(InsectModel(species="Ant1"))
-        insect2 = _InsectCompat(InsectModel(species="Ant2"))
+    def test_visualize_simulation_state(self, config, tmp_path):
+        viz = InsectSimulationVisualizer(config=config, output_dir=str(tmp_path))
+        insect1 = InsectModel(species="Ant1")
+        insect2 = InsectModel(species="Ant2")
         env = {
             "food_sources": [{"position": [1.0, 2.0], "amount": 10.0}],
             "pheromone_trails": [],
