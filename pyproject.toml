@@ -37,7 +37,7 @@ dev = [
     "hypothesis>=6.173.3",
     "black>=26.12.0",
     "flake8>=7.5.0",
-    "mypy>=2.4.1",
+    "mypy>=2.5.0",
     "isort>=9.0.2",
     "pre-commit>=4.7.0",
 ]
@@ -50,15 +50,15 @@ lexicon = [
     "pandas>=3.1.2",
     "seaborn>=0.13.2",
     "python-dotenv>=1.2.4",
-    "pyyaml>=6.0.4",
+    "pyyaml>=6.0.5",
     "reportlab>=5.1.2",
 ]
 torch = [
-    "torch>=2.15.0",
+    "torch>=2.16.0",
 ]
 llm = [
     "aiohttp>=3.14.5",
-    "openai>=3.68.0",
+    "openai>=3.74.1",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
 ]
