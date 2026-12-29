@@ -1,6 +1,7 @@
 """Exercise the manuscript CLI with real inputs and unavailable render tools."""
 
 from contextlib import chdir
+from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
@@ -71,6 +72,28 @@ def test_equations_have_unique_labels_and_valid_references():
     assert r"\tag{" not in source
 
 
+def count_display_math(html):
+    """Count MathML displays regardless of Pandoc's attribute order."""
+    class MathCounter(HTMLParser):
+        count = 0
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "math" and dict(attrs).get("display") == "block":
+                self.count += 1
+
+    counter = MathCounter()
+    counter.feed(html)
+    counter.close()
+    return counter.count
+
+
+def test_display_math_count_handles_namespace_and_excludes_inline_math():
+    namespace = 'xmlns="http://www.w3.org/1998/Math/MathML"'
+    assert count_display_math(f'<math display="block" {namespace}></math>') == 1
+    assert count_display_math(f'<math {namespace} display="block"></math>') == 1
+    assert count_display_math('<math display="inline"></math><div display="block"></div>') == 0
+
+
 @pytest.mark.skipif(
     not (shutil.which("pandoc") and shutil.which("pandoc-crossref")),
     reason="requires the publication toolchain",
@@ -93,7 +116,7 @@ def test_legacy_html_numbers_and_links_the_whole_work(tmp_path):
     assert labels and re.findall(r'id="(eq:[^"]+)"', html) == labels
     links = re.findall(r'href="#(eq:[^"]+)">(\d+)</a>', html)
     assert links == [(label, str(labels.index(label) + 1)) for label in references]
-    assert html.count('<math display="block"') == len(labels)
+    assert count_display_math(html) == len(labels)
     assert "{#eq:" not in html and "@eq:" not in html
     assert 'name="author" content="Daniel Ari Friedman"' in html
     assert "Active Inference Institute" in html and 'src="cover.png"' in html
