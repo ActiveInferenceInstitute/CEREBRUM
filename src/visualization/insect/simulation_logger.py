@@ -23,7 +23,7 @@ from src.utils.path_utils import get_output_dir
 
 
 class CaseEncoder(json.JSONEncoder):
-    """Custom JSON encoder for Case enums."""
+    """Serialize model enums and NumPy observations in logs and exports."""
     def default(self, obj):
         if isinstance(obj, Enum):
             return obj.value
@@ -111,13 +111,13 @@ class InsectSimulationLogger:
         Args:
             insect: The insect model
             event_type: Type of event
-            context: Context information
+            context: Context information, optionally overriding the model ID with insect_id
             metadata: Additional metadata
         """
         event = SimulationEvent(
             timestamp=time.time(),
             event_type=event_type,
-            insect_id=context.get('insect_id', getattr(insect, 'species', 'unknown')),
+            insect_id=context.get('insect_id', insect.id),
             case=insect.current_case,
             behavioral_state=insect.behavioral_state,
             position=getattr(insect, 'position', [0.0, 0.0, 0.0]).tolist() if hasattr(insect, 'position') else [0.0, 0.0, 0.0],
@@ -178,7 +178,7 @@ class InsectSimulationLogger:
         """
         pattern = {
             'timestamp': time.time(),
-            'insect_id': getattr(insect, 'species', 'unknown'),
+            'insect_id': insect.id,
             'case': insect.current_case.value,
             'behavioral_state': insect.behavioral_state.value,
             'behavior_type': behavior_type,
@@ -242,14 +242,13 @@ class InsectSimulationLogger:
                 'success_rate': record.success_rate,
                 'energy_efficiency': record.energy_efficiency,
                 'information_gain': record.information_gain,
-                'context_factors': json.dumps(record.context_factors)
+                'context_factors': json.dumps(record.context_factors, cls=CaseEncoder)
             }
             
             # Write to CSV
-            file_exists = os.path.exists(self.case_log_file)
             with open(self.case_log_file, 'a', newline='') as f:
                 writer = csv.DictWriter(f, fieldnames=row.keys())
-                if not file_exists:
+                if f.tell() == 0:  # Initialization creates an empty file.
                     writer.writeheader()
                 writer.writerow(row)
         except Exception as e:
@@ -274,10 +273,9 @@ class InsectSimulationLogger:
             }
             
             # Write to CSV
-            file_exists = os.path.exists(self.behavior_log_file)
             with open(self.behavior_log_file, 'a', newline='') as f:
                 writer = csv.DictWriter(f, fieldnames=row.keys())
-                if not file_exists:
+                if f.tell() == 0:  # Initialization creates an empty file.
                     writer.writeheader()
                 writer.writerow(row)
         except Exception as e:
@@ -287,7 +285,7 @@ class InsectSimulationLogger:
         """Write statistics to JSON file."""
         try:
             with open(self.statistics_file, 'a') as f:
-                f.write(json.dumps(stats_entry) + '\n')
+                f.write(json.dumps(stats_entry, cls=CaseEncoder) + '\n')
         except Exception as e:
             logger.error(f"Error writing statistics to file: {e}")
     
@@ -392,9 +390,9 @@ class InsectSimulationLogger:
                         event.case.value,
                         event.behavioral_state.value,
                         event.event_type,
-                        json.dumps(event.performance),
-                        json.dumps(event.context),
-                        json.dumps(event.metadata)
+                        json.dumps(event.performance, cls=CaseEncoder),
+                        json.dumps(event.context, cls=CaseEncoder),
+                        json.dumps(event.metadata, cls=CaseEncoder)
                     ])
         
         logger.info(f"Exported simulation data to {export_file}")
@@ -647,7 +645,7 @@ class BehavioralLogger:
         """
         entry = {
             'timestamp': time.time(),
-            'insect_id': getattr(insect, 'species', 'unknown'),
+            'insect_id': insect.id,
             'case': insect.current_case.value,
             'behavior_sequence': behavior_sequence,
             'context_sequence': context_sequence,
@@ -663,7 +661,7 @@ class BehavioralLogger:
             transition = f"{behavior_sequence[i]}->{behavior_sequence[i+1]}"
             self.behavior_transitions[transition].append({
                 'timestamp': time.time(),
-                'insect_id': getattr(insect, 'species', 'unknown'),
+                'insect_id': insect.id,
                 'case': insect.current_case.value,
                 'context': context_sequence[i] if i < len(context_sequence) else {}
             })

@@ -61,9 +61,11 @@ class InsectCaseVisualizer:
             insect: The insect model
             context: Current context information
         """
+        # Display labels in the context can be omitted, reused or changed between
+        # steps. Attribute observations and transitions to the model itself.
         entry = {
-            'timestamp': time.time(),
-            'insect_id': context.get('insect_id', getattr(insect, 'id', id(insect))),
+            'timestamp': context.get('timestamp', time.time()),
+            'insect_id': insect.id,
             'case': insect.current_case,
             'behavioral_state': insect.behavioral_state,
             'context': context.copy(),
@@ -73,6 +75,14 @@ class InsectCaseVisualizer:
         self.case_history.append(entry)
         self.case_performance[insect.current_case].append(entry['performance']['total_actions'])
     
+    def observations_for(self, insect: InsectModel) -> list[Dict[str, Any]]:
+        """Return this model's observations in recording order."""
+        return [entry for entry in self.case_history if entry["insect_id"] == insect.id]
+
+    @staticmethod
+    def _scope_label(history) -> str:
+        return "Cohort " if len({entry["insect_id"] for entry in history}) > 1 else ""
+
     def _draw_case_timeline(self, ax: plt.Axes):
         """Connect observations from the same insect only."""
         histories = defaultdict(list)
@@ -81,7 +91,10 @@ class InsectCaseVisualizer:
         for observations in histories.values():
             indices, cases = zip(*observations)
             ax.plot(indices, cases, linewidth=2, marker="o", markersize=4)
-        ax.set(title="Case Timeline", xlabel="Event Number", ylabel="Case")
+        ax.set(
+            title=self._scope_label(self.case_history) + "Case Timeline",
+            xlabel="Event Number", ylabel="Case",
+        )
         ax.grid(True, alpha=0.3)
 
     def visualize_case_distribution(self, save_path: Optional[str] = None) -> plt.Figure:
@@ -109,7 +122,8 @@ class InsectCaseVisualizer:
                 plt.savefig(save_path, dpi=self.dpi, bbox_inches='tight')
             return fig
         
-        # Extract data from case history
+        # This summary intentionally covers all tracked individuals.
+        scope = self._scope_label(self.case_history)
         cases = [entry['case'] for entry in self.case_history]
         
         # Plot case frequency
@@ -122,27 +136,13 @@ class InsectCaseVisualizer:
             counts = list(case_counts.values())
             colors = [self.case_colors.get(Case(name), '#cccccc') for name in names]
             axes[0, 0].bar(names, counts, color=colors, alpha=0.7)
-            axes[0, 0].set_title('Case Usage Frequency')
+            axes[0, 0].set_title(scope + 'Case Usage Frequency')
             axes[0, 0].set_ylabel('Frequency')
             axes[0, 0].tick_params(axis='x', rotation=45)
         
         self._draw_case_timeline(axes[0, 1])
         
-        # Plot case performance
-        if self.case_performance:
-            case_perf = {}
-            for case, performances in self.case_performance.items():
-                if performances:
-                    case_perf[case.value] = np.mean(performances)
-            
-            if case_perf:
-                perf_names = list(case_perf.keys())
-                perf_values = list(case_perf.values())
-                colors = [self.case_colors.get(Case(name), '#cccccc') for name in perf_names]
-                axes[1, 0].bar(perf_names, perf_values, color=colors, alpha=0.7)
-                axes[1, 0].set_title('Case Performance')
-                axes[1, 0].set_ylabel('Average Performance')
-                axes[1, 0].tick_params(axis='x', rotation=45)
+        self._draw_case_confidence(axes[1, 0], self.case_history)
         
         # Plot case transitions
         if len(cases) > 1:
@@ -152,10 +152,12 @@ class InsectCaseVisualizer:
                 transition_names = [f"{a.value}→{b.value}" for a, b in transition_counts]
                 transition_values = list(transition_counts.values())
                 axes[1, 1].bar(range(len(transition_names)), transition_values, color='lightcoral', alpha=0.7)
-                axes[1, 1].set_title('Case Transitions')
+                axes[1, 1].set_title(scope + 'Case Transitions')
                 axes[1, 1].set_ylabel('Count')
                 axes[1, 1].set_xticks(range(len(transition_names)))
                 axes[1, 1].set_xticklabels(transition_names, rotation=45, ha='right')
+            else:
+                self._plot_case_transitions(axes[1, 1], self.case_history)
         
         plt.tight_layout()
         
@@ -182,7 +184,8 @@ class InsectCaseVisualizer:
         fig, axes = plt.subplots(2, 2, figsize=(15, 12))
         fig.suptitle('Comprehensive Case Analysis', fontsize=16)
         
-        # Extract data from case history
+        # This summary intentionally covers all tracked individuals.
+        scope = self._scope_label(self.case_history)
         cases = [entry['case'] for entry in self.case_history]
         
         # Plot case frequency
@@ -195,7 +198,7 @@ class InsectCaseVisualizer:
             counts = list(case_counts.values())
             colors = [self.case_colors.get(Case(name), '#cccccc') for name in names]
             axes[0, 0].bar(names, counts, color=colors, alpha=0.7)
-            axes[0, 0].set_title('Case Usage Frequency')
+            axes[0, 0].set_title(scope + 'Case Usage Frequency')
             axes[0, 0].set_ylabel('Frequency')
             axes[0, 0].tick_params(axis='x', rotation=45)
         
@@ -205,26 +208,12 @@ class InsectCaseVisualizer:
             
             if transition_points:
                 axes[0, 1].plot(transition_points, range(len(transition_points)), 'ro-', markersize=8)
-                axes[0, 1].set_title('Case Transitions Over Time')
+                axes[0, 1].set_title(scope + 'Case Transitions Over Time')
                 axes[0, 1].set_xlabel('Timestamp')
                 axes[0, 1].set_ylabel('Transition Number')
                 axes[0, 1].grid(True, alpha=0.3)
         
-        # Plot case performance
-        if self.case_performance:
-            case_perf = {}
-            for case, performances in self.case_performance.items():
-                if performances:
-                    case_perf[case.value] = np.mean(performances)
-            
-            if case_perf:
-                perf_names = list(case_perf.keys())
-                perf_values = list(case_perf.values())
-                colors = [self.case_colors.get(Case(name), '#cccccc') for name in perf_names]
-                axes[1, 0].bar(perf_names, perf_values, color=colors, alpha=0.7)
-                axes[1, 0].set_title('Case Performance')
-                axes[1, 0].set_ylabel('Average Performance')
-                axes[1, 0].tick_params(axis='x', rotation=45)
+        self._draw_case_confidence(axes[1, 0], self.case_history)
         
         self._draw_case_timeline(axes[1, 1])
         
@@ -232,31 +221,9 @@ class InsectCaseVisualizer:
         plt.savefig(os.path.join(case_dir, 'case_transition_analysis.png'), dpi=300, bbox_inches='tight')
         plt.close(fig)
         
-        # Generate case effectiveness analysis
+        # Keep the aggregate confidence chart separate from individual recommendations.
         fig, ax = plt.subplots(figsize=(12, 8))
-        
-        if case_counts:
-            effectiveness = {}
-            for case_name in case_counts.keys():
-                # Calculate effectiveness based on usage frequency and performance
-                usage_freq = case_counts[case_name] / len(cases)
-                effectiveness[case_name] = usage_freq * 100  # Convert to percentage
-            
-            eff_names = list(effectiveness.keys())
-            eff_values = list(effectiveness.values())
-            colors = [self.case_colors.get(Case(name), '#cccccc') for name in eff_names]
-            
-            bars = ax.bar(eff_names, eff_values, color=colors, alpha=0.7)
-            ax.set_title('Case Effectiveness Analysis')
-            ax.set_ylabel('Effectiveness Score')
-            ax.tick_params(axis='x', rotation=45)
-            
-            # Add value labels on bars
-            for bar, value in zip(bars, eff_values):
-                height = bar.get_height()
-                ax.text(bar.get_x() + bar.get_width()/2., height + 0.01,
-                       f'{value:.1f}%', ha='center', va='bottom')
-        
+        self._draw_case_confidence(ax, self.case_history)
         plt.tight_layout()
         plt.savefig(os.path.join(case_dir, 'case_effectiveness_analysis.png'), dpi=300, bbox_inches='tight')
         plt.close(fig)
@@ -271,7 +238,7 @@ class InsectCaseVisualizer:
             
             wedges, texts, autotexts = ax.pie(sizes, labels=labels, colors=colors, autopct='%1.1f%%',
                                              startangle=90)
-            ax.set_title('Case Distribution')
+            ax.set_title(scope + 'Case Distribution')
             
             plt.tight_layout()
             plt.savefig(os.path.join(case_dir, 'case_distribution_pie.png'), dpi=300, bbox_inches='tight')
@@ -279,15 +246,21 @@ class InsectCaseVisualizer:
         
         print(f"    Generated case analysis visualizations in {case_dir}")
     
-    def draw_case_effectiveness(self, ax: plt.Axes, current_case: Case) -> Dict[Case, float]:
-        """Plot observed action confidence by case without changing the live model."""
+    def draw_case_effectiveness(self, ax: plt.Axes, insect: InsectModel) -> Dict[Case, float]:
+        """Plot mean action confidence for cases observed on this insect alone."""
+        return self._draw_case_confidence(ax, self.observations_for(insect), insect.current_case)
+
+    def _draw_case_confidence(
+        self, ax: plt.Axes, history, current_case: Optional[Case] = None
+    ) -> Dict[Case, float]:
+        """Only an individual comparison has a current case to highlight."""
         by_case = defaultdict(list)
-        for entry in self.case_history:
+        for entry in history:
             confidence = entry["context"].get("confidence")
             if confidence is not None:
                 by_case[entry["case"]].append(confidence)
         scores = {case: float(np.mean(values)) for case, values in by_case.items()}
-        ax.set_title("Case Effectiveness")
+        ax.set_title(self._scope_label(history) + "Action Confidence by Case")
         ax.set_ylabel("Mean action confidence")
         if not scores:
             ax.text(0.5, 0.5, "No recorded confidence", ha="center", transform=ax.transAxes)
@@ -304,7 +277,7 @@ class InsectCaseVisualizer:
                                    context: Dict[str, Any],
                                    save_path: Optional[str] = None) -> plt.Figure:
         """
-        Visualize case effectiveness in different contexts.
+        Compare this insect's recorded cases across its observed contexts.
         
         Args:
             insect: The insect model
@@ -317,7 +290,7 @@ class InsectCaseVisualizer:
         fig, axes = plt.subplots(2, 2, figsize=self.figsize, dpi=self.dpi)
         
         original_case = insect.current_case
-        case_effectiveness = self.draw_case_effectiveness(axes[0, 0], original_case)
+        case_effectiveness = self.draw_case_effectiveness(axes[0, 0], insect)
         
         # Plot context analysis
         self._plot_context_analysis(axes[0, 1], context)
@@ -326,7 +299,7 @@ class InsectCaseVisualizer:
         self._plot_case_recommendations(axes[1, 0], case_effectiveness, original_case)
         
         # Plot case transitions
-        self._plot_case_transitions(axes[1, 1])
+        self._plot_case_transitions(axes[1, 1], self.observations_for(insect))
         
         plt.tight_layout()
         
@@ -372,7 +345,7 @@ class InsectCaseVisualizer:
             best_case, best_score = sorted_cases[0]
             current_score = case_effectiveness[current_case]
             
-            if best_case != current_case:
+            if best_score > current_score:
                 improvement = best_score - current_score
                 
                 text_content = f"Current Case: {current_case.value}\n"
@@ -380,11 +353,7 @@ class InsectCaseVisualizer:
                 text_content += f"Recommended: {best_case.value}\n"
                 text_content += f"Potential Improvement: {improvement:.2f}"
                 
-                # Color code the recommendation
-                if improvement > 0:
-                    bg_color = 'lightgreen'
-                else:
-                    bg_color = 'lightcoral'
+                bg_color = 'lightgreen'
             else:
                 text_content = f"Highest observed confidence:\n{current_case.value}"
                 bg_color = 'lightblue'
@@ -399,21 +368,21 @@ class InsectCaseVisualizer:
         ax.set_ylim(0, 1)
         ax.axis('off')
     
-    def _plot_case_transitions(self, ax: plt.Axes):
-        """Plot case transition patterns."""
-        if len(self.case_history) < 2:
+    def _plot_case_transitions(self, ax: plt.Axes, history):
+        """Show transitions within the requested set of observations."""
+        if len(history) < 2:
             ax.text(0.5, 0.5, 'Insufficient data for transition analysis', ha='center', va='center', transform=ax.transAxes)
             ax.set_title('Case Transitions')
             return
         
         # Create transition matrix
-        cases = list(dict.fromkeys(entry['case'] for entry in self.case_history))
-        transitions = count_insect_transitions(self.case_history)
+        cases = list(dict.fromkeys(entry['case'] for entry in history))
+        transitions = count_insect_transitions(history)
         transition_matrix = [[transitions[a, b] for b in cases] for a in cases]
         
         # Plot transition matrix
         im = ax.imshow(transition_matrix, cmap='Blues', aspect='auto')
-        ax.set_title('Case Transition Matrix')
+        ax.set_title(self._scope_label(history) + 'Case Transition Matrix')
         ax.set_xlabel('To Case')
         ax.set_ylabel('From Case')
         ax.set_xticks(range(len(cases)))

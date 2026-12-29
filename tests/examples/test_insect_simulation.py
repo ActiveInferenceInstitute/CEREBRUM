@@ -1,6 +1,7 @@
 """Offline regression checks for the insect examples and their saved results."""
 
 import json
+from copy import deepcopy
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -10,11 +11,20 @@ import pytest
 from src.analysis.simulation_assessment import SimulationEffectivenessAnalyzer, summarize_cases
 from src.core.model import Case
 from src.examples.comprehensive_insect_simulation import _save_dashboard, _save_environment
+from src.examples.insect_visualization_example import (
+    _run_case_trial,
+    _simulate_individual,
+    create_sample_environment,
+)
 from src.models.insect.base import BehavioralState, SensoryInput
-from src.models.insect.species import AntModel, HoneybeeModel
+from src.models.insect.species import AntModel, FruitFlyModel, HoneybeeModel
 from src.utils.output_organizer import SimulationOutputOrganizer
 from src.visualization.insect import (
+    BehavioralLogger,
     BehaviorPatternVisualizer,
+    CaseEffectivenessVisualizer,
+    CasePerformanceLogger,
+    CaseTransitionVisualizer,
     ComprehensiveVisualizer,
     InsectCaseVisualizer,
     InsectSimulationLogger,
@@ -58,9 +68,21 @@ def test_interleaved_insects_do_not_create_transitions(organizer):
     assert "No case transitions observed" in stationary["issues"]
     fig = cases.visualize_case_effectiveness(first, {})
     try:
-        np.testing.assert_array_equal(fig.axes[3].images[0].get_array(), np.zeros((2, 2)))
+        assert [tick.get_text() for tick in fig.axes[0].get_xticklabels()] == ["NOM"]
+        assert [bar.get_height() for bar in fig.axes[0].patches] == pytest.approx([0.8])
+        assert "Insufficient data" in fig.axes[2].texts[0].get_text()
+        np.testing.assert_array_equal(fig.axes[3].images[0].get_array(), np.zeros((1, 1)))
     finally:
         plt.close(fig)
+    cohort = cases.visualize_case_distribution()
+    try:
+        assert "Cohort" in cohort.axes[0].get_title()
+        assert [bar.get_height() for bar in cohort.axes[0].patches] == [2, 2]
+        assert "Cohort" in cohort.axes[2].get_title()
+        assert [bar.get_height() for bar in cohort.axes[2].patches] == pytest.approx([0.8, 0.9])
+        np.testing.assert_array_equal(cohort.axes[3].images[0].get_array(), np.zeros((2, 2)))
+    finally:
+        plt.close(cohort)
 
     for case in (Case.DATIVE, Case.NOMINATIVE, Case.DATIVE):
         assert first.transform_case(case)
@@ -87,6 +109,165 @@ def test_interleaved_insects_do_not_create_transitions(organizer):
     assert report["case_transitions"] == expected
     assert report["case_distribution"] == {"NOM": 3, "DAT": 7}
     assert "**Case Transitions**: 3" in path.with_suffix(".md").read_text()
+
+
+def test_individual_case_comparison_requires_its_own_baseline():
+    first, second = AntModel(), AntModel()
+    cases = InsectCaseVisualizer()
+    behaviors = BehaviorPatternVisualizer()
+
+    def observe(insect, label, case, step):
+        assert insect.transform_case(case)
+        action = insect.select_action({"step": step})
+        cases.track_case_usage(insect, {"insect_id": label, "confidence": action.confidence})
+        behaviors.track_behavior(insect, {
+            "insect_id": label, "step": step, "processed_data": {"confidence": action.confidence},
+        })
+
+    observe(first, "worker-1", Case.NOMINATIVE, 0)
+    second.update_behavioral_state(BehavioralState.FORAGING)
+    observe(second, "worker-2", Case.GENITIVE, 0)
+    observe(first, "worker-1", Case.DATIVE, 1)
+    # Even a reused display label cannot change the model that took the action.
+    observe(second, "worker-1", Case.ACCUSATIVE, 1)
+    assert first.transform_case(Case.GENITIVE)  # Only the other ant has a GEN observation.
+    fig = cases.visualize_case_effectiveness(first, {"insect_id": "worker-1"})
+    try:
+        assert [tick.get_text() for tick in fig.axes[0].get_xticklabels()] == ["NOM", "DAT"]
+        assert "Insufficient data" in fig.axes[2].texts[0].get_text()
+        np.testing.assert_array_equal(fig.axes[3].images[0].get_array(), [[0, 1], [0, 0]])
+    finally:
+        plt.close(fig)
+
+    # A valid comparison survives a display label omitted by the caller.
+    assert first.transform_case(Case.NOMINATIVE)
+    fig = cases.visualize_case_effectiveness(first, {})
+    try:
+        recommendation = fig.axes[2].texts[0].get_text()
+        assert "Recommended: DAT" in recommendation
+        assert "Potential Improvement: 0.10" in recommendation
+    finally:
+        plt.close(fig)
+
+    fig, axes = plt.subplots(2, 3)
+    try:
+        ComprehensiveVisualizer.draw_insect_dashboard(axes, first, cases, behaviors)
+        assert [tick.get_text() for tick in axes[0, 0].get_xticklabels()] == ["NOM", "DAT"]
+        assert [bar.get_height() for bar in axes[0, 0].patches] == [1, 1]
+        assert [bar.get_height() for bar in axes[1, 1].patches] == pytest.approx([0.8, 0.9])
+        assert list(axes[0, 1].lines[0].get_ydata()) == ["idle", "idle"]
+        assert [bar.get_height() for bar in axes[1, 2].patches] == pytest.approx([0.85])
+    finally:
+        plt.close(fig)
+
+
+@pytest.fixture
+def seeded_simulation():
+    state = np.random.get_state()
+    np.random.seed(42)
+    try:
+        yield
+    finally:
+        np.random.set_state(state)
+
+
+def test_individual_demo_records_each_live_step_once(tmp_path, seeded_simulation):
+    environment = create_sample_environment()
+    logs = InsectSimulationLogger(output_dir=str(tmp_path))
+    cases = CasePerformanceLogger(output_dir=str(tmp_path))
+    behaviors = BehavioralLogger(output_dir=str(tmp_path))
+    steps = 16  # Cross the demo's first scheduled case change.
+    histories = []
+    for model in (HoneybeeModel, AntModel, FruitFlyModel):
+        insect = model()
+        viz, timeline = _simulate_individual(
+            insect, environment, logs, cases, behaviors, steps=steps
+        )
+        histories.append(viz)
+        events = [event for event in logs.events if event.insect_id == insect.id]
+        assert len(events) == len(viz.case_history) == len(viz.behavioral_history) == steps
+        assert len(viz.neural_activity_history) == len(timeline.behavior_history) == steps
+        assert events[0].case is Case.NOMINATIVE
+        assert events[-1].case is not events[0].case
+        assert events[-1].performance["case_transformations"] == 1
+        for step, (event, action, case, state, neural, behavior) in enumerate(zip(
+            events, insect.action_history, viz.case_history, viz.behavioral_history,
+            viz.neural_activity_history, timeline.behavior_history, strict=True,
+        )):
+            assert event.context["step"] == behavior["step"] == step
+            assert case["timestamp"] == state["timestamp"] == neural["timestamp"] == action.timestamp
+            assert case["case"] is event.case is behavior["case"] is action.case
+            assert state["state"] is event.behavioral_state is behavior["behavioral_state"]
+            assert behavior["action_type"] == event.event_type == action.action_type
+            assert behavior["confidence"] == action.confidence
+            assert case["performance"] == event.performance
+            assert event.performance["total_actions"] == step + 1
+            np.testing.assert_array_equal(state["position"], event.position)
+            np.testing.assert_array_equal(behavior["position"], event.position)
+
+        # Reprocess the first input independently to verify the first live neural sample.
+        optic = deepcopy(insect.optic_lobe)
+        visual = insect.sensory_history[0].visual
+        optic.process_input(np.pad(visual, (0, optic.input_dim - visual.size)))
+        first = viz.neural_activity_history[0]["activity"]["optic_lobe"]
+        last = viz.neural_activity_history[-1]["activity"]["optic_lobe"]
+        np.testing.assert_allclose(first, optic.get_activity())
+        np.testing.assert_array_equal(last, insect.optic_lobe.get_activity())
+        assert not np.array_equal(first, last)
+        assert events[0].position != events[-1].position
+
+    assert len({id(viz) for viz in histories}) == 3
+    assert [len(viz.case_history) for viz in histories] == [steps] * 3
+    assert len(logs.events) == 3 * steps
+    assert sum(map(len, cases.case_metrics.values())) == 3 * steps
+    assert sum(map(len, behaviors.behavior_contexts.values())) == 3 * steps
+    with open(logs.export_data("json")) as stream:
+        exported = json.load(stream)
+    assert exported["summary"]["total_events"] == 3 * steps
+    for record, event in zip(exported["events"], logs.events, strict=True):
+        assert record["insect_id"] == event.insect_id
+        assert record["case"] == event.case.value
+        assert record["performance"]["total_actions"] == event.context["step"] + 1
+        assert record["position"] == event.position
+
+
+def test_case_trials_do_not_sum_or_reuse_lifetime_action_counts(seeded_simulation):
+    insect = HoneybeeModel()
+    environment = create_sample_environment()
+    cases = InsectCaseVisualizer()
+    transitions = CaseTransitionVisualizer()
+    effectiveness = CaseEffectivenessVisualizer()
+    context = {"food_available": False, "threat_level": 0.8, "energy_level": 0.3}
+    for case in (Case.NOMINATIVE, Case.DATIVE):
+        count = _run_case_trial(
+            insect, environment, case, context, cases, transitions, effectiveness
+        )
+        assert count == 20
+        trial, = effectiveness.effectiveness_data[case]
+        assert trial["performance"] == {"total_actions": 20}
+        assert trial["context"] == context
+        observations = list(cases.case_history)[-20:]
+        assert len(observations) == 20
+        for step, entry in enumerate(observations):
+            assert entry["case"] is case
+            assert entry["context"]["step"] == step
+            assert all(entry["context"][key] == value for key, value in context.items())
+            assert entry["context"]["confidence"] == insect.action_history[-20 + step].confidence
+
+    assert insect.performance_metrics["total_actions"] == 40
+    assert [action.case for action in insect.action_history] == (
+        [Case.NOMINATIVE] * 20 + [Case.DATIVE] * 20
+    )
+    # A shorter repeat starts a fresh count and does not create a transition.
+    count = _run_case_trial(
+        insect, environment, Case.DATIVE, context, cases, transitions, effectiveness, steps=3
+    )
+    assert count == 3
+    assert [entry["performance"]["total_actions"]
+            for entry in effectiveness.effectiveness_data[Case.DATIVE]] == [20, 3]
+    change, = transitions.transition_history
+    assert (change["from_case"], change["to_case"]) == (Case.NOMINATIVE, Case.DATIVE)
+    assert change["success"]
 
 
 def test_environment_snapshot_preserves_all_positions_across_steps(organizer):

@@ -18,6 +18,7 @@ from collections import defaultdict, deque
 from src.core.model import Case
 from src.models.insect.base import InsectModel, BehavioralState
 from src.utils.path_utils import get_output_dir
+from src.visualization.insect.simulation_logger import CaseEncoder
 
 logger = logging.getLogger(__name__)
 
@@ -147,11 +148,6 @@ class InsectVisualizer:
         ax1.set_title('Case Transitions Over Time')
         ax1.grid(True, alpha=0.3)
         
-        # Set y-axis labels
-        unique_cases = list(set(cases))
-        ax1.set_yticks(range(len(unique_cases)))
-        ax1.set_yticklabels([case.value for case in unique_cases])
-        
         # Plot case distribution
         case_counts = list(self.case_statistics.values())
         case_names = [case.value for case in self.case_statistics.keys()]
@@ -197,11 +193,6 @@ class InsectVisualizer:
         ax1.set_ylabel('Behavioral State')
         ax1.set_title('Behavioral State Transitions Over Time')
         ax1.grid(True, alpha=0.3)
-        
-        # Set y-axis labels
-        unique_states = list(set(states))
-        ax1.set_yticks(range(len(unique_states)))
-        ax1.set_yticklabels([state.value for state in unique_states])
         
         # Plot behavioral distribution
         state_counts = list(self.behavioral_statistics.values())
@@ -318,7 +309,8 @@ class InsectVisualizer:
         
         # Case effectiveness
         ax6 = fig.add_subplot(gs[2, 2])
-        self._plot_case_effectiveness(ax6)
+        scores = self._observed_case_confidence(insect)
+        self._plot_case_effectiveness(ax6, scores, insect.current_case)
         
         plt.suptitle(f'Insect Simulation Dashboard - {insect.species}', fontsize=16)
         
@@ -406,64 +398,63 @@ class InsectVisualizer:
             ax.set_title('Neural Activity Heatmap')
             return
         
-        # Create activity matrix
-        structures = set()
-        for entry in self.neural_activity_history:
-            structures.update(entry['activity'].keys())
-        
+        structures = sorted({
+            name for entry in self.neural_activity_history for name in entry["activity"]
+        })
         if not structures:
-            ax.text(0.5, 0.5, 'No neural structures', ha='center', va='center', transform=ax.transAxes)
-            ax.set_title('Neural Activity Heatmap')
+            ax.text(
+                0.5, 0.5, "No neural structures", ha="center", va="center", transform=ax.transAxes
+            )
+            ax.set_title("Neural Activity Heatmap")
             return
-        
-        structures = list(structures)
-        activity_matrix = []
-        
-        for entry in self.neural_activity_history:
-            row = []
-            for structure in structures:
-                if structure in entry['activity']:
-                    activity = entry['activity'][structure]
-                    if isinstance(activity, np.ndarray):
-                        row.append(np.mean(activity))
-                    else:
-                        row.append(float(activity))
-                else:
-                    row.append(0.0)
-            activity_matrix.append(row)
-        
-        if activity_matrix:
-            im = ax.imshow(activity_matrix, cmap='viridis', aspect='auto')
-            ax.set_yticks(range(len(structures)))
-            ax.set_yticklabels(structures)
-            ax.set_title('Neural Activity Heatmap')
-            plt.colorbar(im, ax=ax)
-    
-    def _plot_case_effectiveness(self, ax: plt.Axes):
-        """Plot case effectiveness analysis."""
-        if not self.case_history:
-            ax.text(0.5, 0.5, 'No case data', ha='center', va='center', transform=ax.transAxes)
-            ax.set_title('Case Effectiveness')
+
+        # Each column is a snapshot. Leave uninitialized processors blank so
+        # they remain distinguishable from an observed mean activity of zero.
+        count = len(self.neural_activity_history)
+        activity_matrix = np.full((len(structures), count), np.nan)
+        for column, entry in enumerate(self.neural_activity_history):
+            for row, name in enumerate(structures):
+                if name in entry["activity"]:
+                    activity_matrix[row, column] = np.mean(entry["activity"][name])
+
+        im = ax.imshow(activity_matrix, cmap="viridis", aspect="auto")
+        ax.set_yticks(range(len(structures)), labels=structures)
+        ticks = np.linspace(0, count - 1, min(count, 5), dtype=int)
+        ax.set_xticks(ticks, labels=[str(index) for index in ticks])
+        ax.set(
+            title="Neural Activity Heatmap", xlabel="Observation index", ylabel="Neural structure"
+        )
+        ax.figure.colorbar(im, ax=ax)
+
+    @staticmethod
+    def _observed_case_confidence(insect: InsectModel) -> Dict[Case, float]:
+        """Group recorded actions by their case at selection time."""
+        by_case = defaultdict(list)
+        for action in insect.action_history:
+            if action.case is not None:
+                by_case[action.case].append(action.confidence)
+        return {case: float(np.mean(values)) for case, values in by_case.items()}
+
+    def _plot_case_effectiveness(
+        self, ax: plt.Axes, scores: Dict[Case, float], current_case: Case
+    ):
+        """Show observed confidence only for cases with recorded actions."""
+        ax.set(title="Action confidence by case", ylabel="Mean action confidence")
+        if not scores:
+            ax.text(0.5, 0.5, "No recorded confidence", ha="center", transform=ax.transAxes)
             return
-        
-        # Calculate effectiveness metrics for each case
-        case_performance = defaultdict(list)
-        
-        for entry in self.case_history:
-            case = entry['case']
-            performance = entry['performance']
-            case_performance[case].append(performance.get('total_actions', 0))
-        
-        cases = list(case_performance.keys())
-        avg_performance = [np.mean(case_performance[case]) for case in cases]
-        colors = [self.config.case_colors.get(case, '#cccccc') for case in cases]
-        
-        bars = ax.bar(range(len(cases)), avg_performance, color=colors)
-        ax.set_title('Case Effectiveness')
-        ax.set_ylabel('Average Performance')
-        ax.set_xticks(range(len(cases)))
-        ax.set_xticklabels([case.value for case in cases], rotation=45, ha='right')
-    
+
+        cases = list(scores)
+        colors = [self.config.case_colors.get(case, "#cccccc") for case in cases]
+        bars = ax.bar(range(len(cases)), list(scores.values()), color=colors)
+        ax.set_xticks(
+            range(len(cases)), labels=[case.value for case in cases], rotation=45, ha="right"
+        )
+        if current_case in scores:
+            bar = bars[cases.index(current_case)]
+            bar.set_edgecolor("red")
+            bar.set_linewidth(3)
+
     def save_visualization_data(self, filename: str = "insect_visualization_data.json"):
         """
         Save visualization data to JSON file.
@@ -489,7 +480,7 @@ class InsectVisualizer:
         
         filepath = os.path.join(self.insect_dir, filename)
         with open(filepath, 'w') as f:
-            json.dump(data, f, indent=2)
+            json.dump(data, f, indent=2, cls=CaseEncoder)
         
         logger.info(f"Saved visualization data to {filepath}")
 
@@ -622,112 +613,54 @@ class CaseRelevanceVisualizer(InsectVisualizer):
     Specialized visualizer for case relevance analysis.
     """
     
-    def __init__(self, config: Optional[VisualizationConfig] = None):
-        super().__init__(config)
+    def __init__(
+        self, config: Optional[VisualizationConfig] = None, output_dir: Optional[str] = None
+    ):
+        super().__init__(config, output_dir)
         self.case_effectiveness_data = defaultdict(list)
-    
-    def analyze_case_effectiveness(self, insect: InsectModel, 
-                                 context: Dict[str, Any]) -> Dict[str, float]:
+
+    def analyze_case_effectiveness(
+        self, insect: InsectModel, context: Dict[str, Any]
+    ) -> Dict[Case, float]:
+        """Return mean observed action confidence for each case this insect used.
+
+        The context argument is retained for callers. Recorded actions do not
+        include environmental context, so these means span all observations.
         """
-        Analyze the effectiveness of different cases in different contexts.
-        
-        Args:
-            insect: The insect model
-            context: Current context information
-            
-        Returns:
-            Dictionary of case effectiveness scores
-        """
-        effectiveness = {}
-        
-        for case in Case:
-            # Simulate case transformation and measure performance
-            original_case = insect.current_case
-            insect.transform_case(case)
-            
-            # Measure performance in this case
-            performance = insect.get_performance_summary()
-            effectiveness[case] = performance['total_actions']
-            
-            # Restore original case
-            insect.transform_case(original_case)
-        
-        return effectiveness
-    
-    def visualize_case_relevance(self, insect: InsectModel, 
-                               context: Dict[str, Any],
-                               save_path: Optional[str] = None) -> plt.Figure:
-        """
-        Visualize case relevance in different contexts.
-        
-        Args:
-            insect: The insect model
-            context: Current context
-            save_path: Optional path to save the figure
-            
-        Returns:
-            Matplotlib figure
-        """
-        effectiveness = self.analyze_case_effectiveness(insect, context)
-        
+        return self._observed_case_confidence(insect)
+
+    def visualize_case_relevance(
+        self, insect: InsectModel, context: Dict[str, Any], save_path: Optional[str] = None
+    ) -> plt.Figure:
+        """Compare recorded case confidence without changing the model."""
+        scores = self.analyze_case_effectiveness(insect, context)
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6), dpi=self.config.dpi)
-        
-        # Plot case effectiveness
-        cases = list(effectiveness.keys())
-        scores = list(effectiveness.values())
-        colors = [self.config.case_colors.get(case, '#cccccc') for case in cases]
-        
-        bars = ax1.bar(range(len(cases)), scores, color=colors)
-        ax1.set_title('Case Effectiveness in Current Context')
-        ax1.set_ylabel('Performance Score')
-        ax1.set_xticks(range(len(cases)))
-        ax1.set_xticklabels([case.value for case in cases], rotation=45, ha='right')
-        
-        # Highlight current case
-        current_case_idx = cases.index(insect.current_case)
-        bars[current_case_idx].set_edgecolor('red')
-        bars[current_case_idx].set_linewidth(3)
-        
-        # Plot case transition recommendations
-        self._plot_case_recommendations(ax2, effectiveness, insect.current_case)
-        
-        plt.tight_layout()
-        
+        self._plot_case_effectiveness(ax1, scores, insect.current_case)
+        self._plot_case_comparison(ax2, scores, insect.current_case)
+        fig.tight_layout()
         if save_path:
-            plt.savefig(save_path, dpi=self.config.dpi, bbox_inches='tight')
-        
+            fig.savefig(save_path, dpi=self.config.dpi, bbox_inches="tight")
         return fig
-    
-    def _plot_case_recommendations(self, ax: plt.Axes, effectiveness: Dict[Case, float], 
-                                 current_case: Case):
-        """Plot case transition recommendations."""
-        # Find best alternative case
-        sorted_cases = sorted(effectiveness.items(), key=lambda x: x[1], reverse=True)
-        
-        if len(sorted_cases) > 1:
-            best_case, best_score = sorted_cases[0]
-            current_score = effectiveness[current_case]
-            
-            if best_case != current_case:
-                improvement = best_score - current_score
-                
-                ax.text(0.1, 0.8, f'Current Case: {current_case.value}', fontsize=12, transform=ax.transAxes)
-                ax.text(0.1, 0.7, f'Current Score: {current_score:.2f}', fontsize=12, transform=ax.transAxes)
-                ax.text(0.1, 0.6, f'Recommended: {best_case.value}', fontsize=12, transform=ax.transAxes)
-                ax.text(0.1, 0.5, f'Potential Improvement: {improvement:.2f}', fontsize=12, transform=ax.transAxes)
-                
-                # Color code the recommendation
-                if improvement > 0:
-                    ax.add_patch(Rectangle((0.05, 0.45), 0.9, 0.1, facecolor='lightgreen', alpha=0.3))
-                else:
-                    ax.add_patch(Rectangle((0.05, 0.45), 0.9, 0.1, facecolor='lightcoral', alpha=0.3))
-            else:
-                ax.text(0.1, 0.6, f'Optimal case already selected: {current_case.value}', fontsize=12, transform=ax.transAxes)
-                ax.add_patch(Rectangle((0.05, 0.55), 0.9, 0.1, facecolor='lightblue', alpha=0.3))
+
+    def _plot_case_comparison(
+        self, ax: plt.Axes, effectiveness: Dict[Case, float], current_case: Case
+    ):
+        """Compare observed means only when the current case has a baseline."""
+        if len(effectiveness) < 2 or current_case not in effectiveness:
+            message = "Insufficient data for comparison"
         else:
-            ax.text(0.1, 0.6, 'Insufficient data for recommendations', fontsize=12, transform=ax.transAxes)
-        
-        ax.set_title('Case Transition Recommendations')
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, 1)
-        ax.axis('off') 
+            best_case, best_score = max(effectiveness.items(), key=lambda item: item[1])
+            current_score = effectiveness[current_case]
+            if current_score == best_score:
+                message = (
+                    f"Highest observed mean confidence {current_case.value} ({current_score:.2f})"
+                )
+            else:
+                message = (
+                    f"Current case {current_case.value} ({current_score:.2f})\n"
+                    f"Highest observed mean confidence {best_case.value} ({best_score:.2f})"
+                )
+
+        ax.set_title("Observed case comparison")
+        ax.text(0.5, 0.5, message, ha="center", va="center", transform=ax.transAxes)
+        ax.axis("off")

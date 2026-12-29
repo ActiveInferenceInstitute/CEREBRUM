@@ -75,8 +75,10 @@ class ComprehensiveVisualizer:
     @staticmethod
     def draw_insect_dashboard(axes, insect, case_visualizer, behavior_visualizer):
         """Draw one insect's observations directly on the six caller-owned axes."""
-        cases = Counter(entry["case"].value for entry in case_visualizer.case_history)
-        behaviors = behavior_visualizer.behavior_history
+        cases = Counter(entry["case"].value for entry in case_visualizer.observations_for(insect))
+        behaviors = [
+            entry for entry in behavior_visualizer.behavior_history if entry["insect_id"] == insect.id
+        ]
         axes[0, 0].bar(list(cases), list(cases.values()))
         axes[0, 0].set(title="Case Distribution", ylabel="Observations")
 
@@ -95,7 +97,7 @@ class ComprehensiveVisualizer:
         if activity:
             axes[1, 0].legend(fontsize="small")
 
-        case_visualizer.draw_case_effectiveness(axes[1, 1], insect.current_case)
+        case_visualizer.draw_case_effectiveness(axes[1, 1], insect)
         by_state = defaultdict(list)
         for entry in behaviors:
             by_state[entry["behavioral_state"].value].append(entry["confidence"])
@@ -232,6 +234,7 @@ class ComprehensiveVisualizer:
         # Keep stationary cases as isolated nodes. A lack of observed changes
         # must also produce a zero matrix below.
         events = simulation_data["events"]
+        cohort = len({event.get("insect_id") for event in events}) > 1
         case_counts = Counter(event["case"] for event in events)
         case_transitions = count_insect_transitions(events)
         G = nx.DiGraph()
@@ -251,7 +254,8 @@ class ComprehensiveVisualizer:
         if not case_transitions:
             ax.text(0.5, 0.05, "No case transitions observed", ha="center", transform=ax.transAxes)
         
-        ax.set_title('Case Transition Network', fontsize=16, fontweight='bold')
+        title = "Cohort Case Transition Network" if cohort else "Case Transition Network"
+        ax.set_title(title, fontsize=16, fontweight='bold')
         ax.axis('off')
         
         plt.tight_layout()
@@ -261,6 +265,8 @@ class ComprehensiveVisualizer:
         
         # 2. Case Effectiveness Timeline
         fig, axes = plt.subplots(2, 2, figsize=(15, 10))
+        if cohort:
+            fig.suptitle("Cohort case observations")
         
         # Case usage over time
         case_usage = defaultdict(list)

@@ -66,9 +66,10 @@ class BehaviorPatternVisualizer:
         """
         entry = {
             'timestamp': event_data.get('timestamp', time.time()),
+            'insect_id': insect.id,
             'behavioral_state': insect.behavioral_state,
             'case': insect.current_case,
-            'position': event_data.get('position', getattr(insect, 'position', np.zeros(3))),
+            'position': np.array(event_data.get('position', insect.position), copy=True),
             'performance': insect.get_performance_summary(),
             'confidence': event_data.get('processed_data', {}).get('confidence', 0.0),
             'action_type': event_data.get('processed_data', {}).get('action_selected', 'unknown'),

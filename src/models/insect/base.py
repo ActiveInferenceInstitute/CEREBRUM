@@ -54,6 +54,7 @@ class Action:
     parameters: Dict[str, Any]
     confidence: float
     timestamp: float = field(default_factory=lambda: 0.0)
+    case: Optional[Case] = None  # Recorded by InsectModel.select_action.
 
 
 class InsectModel(ActiveInferenceModel):
@@ -507,8 +508,11 @@ class InsectModel(ActiveInferenceModel):
         """
         start_time = time.time()
 
+        # Capture the selecting case before any subsequent transitions.
+        selected_case = self.current_case
         action = self._select_action_by_case(context)
-        self.action_history.append(action)
+        action.case = selected_case
+        self.action_history.append(deepcopy(action))
         self.performance_metrics['total_actions'] += 1
         self.performance_metrics['action_selection_time'].append(time.time() - start_time)
         return action
