@@ -31,7 +31,7 @@ import os
 from collections import Counter, defaultdict
 from typing import Any, Dict
 
-from src.analysis.simulation_assessment import count_insect_transitions
+from src.analysis.simulation_assessment import count_insect_transitions, normalized_insect_events
 
 # Deterministic seed for the illustrative (synthetic) demo plots so repeated
 # runs produce identical output and are reproducible.
@@ -233,7 +233,7 @@ class ComprehensiveVisualizer:
         
         # Keep stationary cases as isolated nodes. A lack of observed changes
         # must also produce a zero matrix below.
-        events = simulation_data["events"]
+        events = normalized_insect_events(simulation_data["events"])
         cohort = len({event.get("insect_id") for event in events}) > 1
         case_counts = Counter(event["case"] for event in events)
         case_transitions = count_insect_transitions(events)
@@ -295,8 +295,8 @@ class ComprehensiveVisualizer:
         
         # Case performance comparison
         case_performance = {}
-        for case in set(event["case"] for event in simulation_data["events"]):
-            case_events = [e for e in simulation_data["events"] if e["case"] == case]
+        for case in case_counts:
+            case_events = [e for e in events if e["case"] == case]
             if case_events:
                 avg_confidence = np.mean([e["processed_data"]["confidence"] for e in case_events])
                 case_performance[case] = avg_confidence

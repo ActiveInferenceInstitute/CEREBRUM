@@ -11,6 +11,7 @@ import logging
 import os
 import time
 from collections import defaultdict, deque
+from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
@@ -114,6 +115,8 @@ class InsectSimulationLogger:
             context: Context information, optionally overriding the model ID with insect_id
             metadata: Additional metadata
         """
+        # Keep the raw record and later exports in sync when callers reuse buffers.
+        context = deepcopy(context)
         event = SimulationEvent(
             timestamp=time.time(),
             event_type=event_type,
@@ -123,7 +126,7 @@ class InsectSimulationLogger:
             position=getattr(insect, 'position', [0.0, 0.0, 0.0]).tolist() if hasattr(insect, 'position') else [0.0, 0.0, 0.0],
             performance=insect.get_performance_summary(),
             context=context,
-            metadata=metadata or {}
+            metadata=deepcopy(metadata) if metadata is not None else {},
         )
         
         self.events.append(event)
@@ -151,7 +154,7 @@ class InsectSimulationLogger:
             case=insect.current_case,
             timestamp=time.time(),
             performance_metrics=insect.get_performance_summary(),
-            context_factors=context,
+            context_factors=deepcopy(context),
             success_rate=success_rate,
             energy_efficiency=energy_efficiency,
             information_gain=information_gain
@@ -204,7 +207,7 @@ class InsectSimulationLogger:
         """
         stats_entry = {
             'timestamp': time.time(),
-            'statistics': statistics
+            'statistics': deepcopy(statistics)
         }
         
         self.simulation_statistics['overall'].append(stats_entry)
@@ -431,6 +434,8 @@ class CasePerformanceLogger:
             context: Context information
             duration: Duration of case usage
         """
+        metrics = deepcopy(metrics)
+        context = deepcopy(context)
         entry = {
             'timestamp': time.time(),
             'case': case.value,
@@ -643,6 +648,8 @@ class BehavioralLogger:
             context_sequence: Corresponding context for each behavior
             duration: Total duration of sequence
         """
+        behavior_sequence = deepcopy(behavior_sequence)
+        context_sequence = deepcopy(context_sequence)
         entry = {
             'timestamp': time.time(),
             'insect_id': insect.id,
@@ -680,7 +687,7 @@ class BehavioralLogger:
         entry = {
             'timestamp': time.time(),
             'behavior_type': behavior_type,
-            'context': context,
+            'context': deepcopy(context),
             'success': success,
             'duration': duration
         }

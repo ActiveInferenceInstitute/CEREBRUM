@@ -15,6 +15,7 @@ from src.examples.insect_visualization_example import (
     _run_case_trial,
     _simulate_individual,
     create_sample_environment,
+    run_insect_simulation,
 )
 from src.models.insect.base import BehavioralState, SensoryInput
 from src.models.insect.species import AntModel, FruitFlyModel, HoneybeeModel
@@ -30,6 +31,7 @@ from src.visualization.insect import (
     InsectSimulationLogger,
 )
 from src.visualization.insect.report_generator import ComprehensiveReportGenerator
+from src.visualization.insect.simulation_logger import CaseEncoder
 
 
 @pytest.fixture
@@ -169,6 +171,52 @@ def seeded_simulation():
         yield
     finally:
         np.random.set_state(state)
+
+
+def test_reports_group_live_and_serialized_observations_together(tmp_path, seeded_simulation):
+    environment = create_sample_environment()
+    first, second = AntModel(), AntModel()
+
+    def change_after_first_action(event):
+        if event["step"] == 0:
+            assert first.transform_case(Case.LOCATIVE)
+
+    moving = run_insect_simulation(first, environment, steps=3, on_step=change_after_first_action)
+    stationary = run_insect_simulation(second, environment, steps=3)
+    live = [event for pair in zip(moving, stationary, strict=True) for event in pair]
+    saved = json.loads(json.dumps(live, cls=CaseEncoder))
+    mixed = [live[0], saved[1], saved[2], live[3], live[4], saved[5]]
+    expected = {"case_usage": {"NOM": 4, "LOC": 2}, "case_transitions": {"NOM->LOC": 1}}
+    generator = ComprehensiveReportGenerator(str(tmp_path))
+
+    def reports_for(events):
+        assert summarize_cases(events) == expected
+        paths = generator.generate_all_reports({"events": events})
+        markdown = Path(paths["case_analysis"]).with_suffix(".md").read_text()
+        assert "**NOM->LOC**: 1" in markdown
+        assert "Case." not in markdown
+        return {name: json.loads(Path(path).read_text()) for name, path in paths.items()}
+
+    reports = reports_for(mixed)
+    assert reports == reports_for(live) == reports_for(saved)
+    cases = reports["case_analysis"]
+    assert cases["case_distribution"] == expected["case_usage"]
+    assert reports["comprehensive"]["case_summary"] == expected["case_usage"]
+    assert cases["case_transitions"] == expected["case_transitions"]
+    assert {case: data["usage_count"] for case, data in cases["case_effectiveness"].items()} == {
+        "NOM": 4, "LOC": 2,
+    }
+
+    states = {"idle": 4, "navigating": 2}
+    assert reports["comprehensive"]["behavioral_summary"] == states
+    assert reports["behavioral"]["behavioral_states"] == states
+    rates = reports["behavioral"]["behavior_success_rates"]
+    assert {name: data["count"] for name, data in rates.items()} == states
+    swarm = reports["swarm_analysis"]
+    assert swarm["collective_behavior"]["unique_behavioral_states"] == 2
+    assert swarm["swarm_coordination"]["step_0"]["behavioral_synchronization"] == 1.0
+    assert live[0]["case"] is Case.NOMINATIVE
+    assert live[4]["behavioral_state"] is BehavioralState.NAVIGATING
 
 
 def test_individual_demo_records_each_live_step_once(tmp_path, seeded_simulation):

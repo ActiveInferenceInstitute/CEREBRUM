@@ -134,6 +134,44 @@ class TestInsectSimulationLogger:
         with open(sim_logger.event_log_file) as stream:
             assert json.loads(stream.readline())["insect_id"] == "worker-17"
 
+    def test_reused_buffers_preserve_raw_and_exported_attribution(self, tmp_path):
+        logger = InsectSimulationLogger(output_dir=str(tmp_path), max_history=1)
+        context = {"sensors": {"reading": np.array([0, 7])}}
+        metadata = {"annotations": [{"owner": None}]}
+        ants = (AntModel(), AntModel())
+        for step, ant in enumerate(ants):
+            context["insect_id"] = f"ant-{step}"
+            context["sensors"]["reading"][0] = step
+            metadata["annotations"][0]["owner"] = ant.id
+            logger.log_event(ant, "step", context, metadata)
+            logger.log_case_performance(ant, context, 0.9, 0.8, 0.5)
+
+        # The caller can reuse both buffers again, even after the final event.
+        context["insect_id"] = "unused"
+        context["sensors"]["reading"].fill(-1)
+        metadata["annotations"].clear()
+        with open(logger.event_log_file) as stream:
+            raw = [json.loads(line) for line in stream]
+        with open(logger.case_log_file, newline="") as stream:
+            raw_cases = [json.loads(row["context_factors"]) for row in csv.DictReader(stream)]
+        with open(logger.export_data("json")) as stream:
+            exported = json.load(stream)
+        with open(logger.export_data("csv"), newline="") as stream:
+            rows = list(csv.DictReader(stream))
+
+        assert len(logger.events) == 1
+        assert len(raw) == len(rows) == len(raw_cases) == 2
+        assert exported["events"] == raw
+        assert [r["context_factors"] for r in exported["case_performance"]["NOM"]] == raw_cases
+        for step, (event, row) in enumerate(zip(raw, rows, strict=True)):
+            assert event["insect_id"] == row["insect_id"] == f"ant-{step}"
+            assert event["context"] == raw_cases[step] == json.loads(row["context"]) == {
+                "insect_id": f"ant-{step}", "sensors": {"reading": [step, 7]},
+            }
+            assert event["metadata"] == json.loads(row["metadata"]) == {
+                "annotations": [{"owner": ants[step].id}],
+            }
+
     def test_log_case_performance(self, sim_logger, insect):
         for step in range(2):
             action = insect.select_action({})
@@ -159,8 +197,15 @@ class TestInsectSimulationLogger:
         assert row["case"] == insect.current_case.value
 
     def test_log_simulation_statistics(self, sim_logger):
-        sim_logger.log_simulation_statistics({"total_steps": 100})
+        stats = {"counts": {"total_steps": 100}}
+        sim_logger.log_simulation_statistics(stats)
+        stats["counts"]["total_steps"] = 200
         assert len(sim_logger.simulation_statistics["overall"]) == 1
+        with open(sim_logger.statistics_file) as stream:
+            raw = json.loads(stream.readline())["statistics"]
+        with open(sim_logger.export_data("json")) as stream:
+            summary = json.load(stream)["summary"]
+        assert summary["simulation_statistics"] == raw == {"counts": {"total_steps": 100}}
 
     def test_get_simulation_summary(self, sim_logger, insect):
         sim_logger.log_event(insect, "step", {"x": 1})
@@ -249,6 +294,17 @@ class TestCasePerformanceLogger:
         )
         assert len(case_logger.case_metrics[Case.NOMINATIVE]) == 1
 
+    def test_metrics_and_context_are_recorded_at_submission(self, case_logger):
+        metrics = {"confidence": 0.75}
+        context = {"sensors": {"reading": [2]}}
+        case_logger.log_case_metrics(Case.DATIVE, metrics, context, 1.0)
+        metrics["confidence"] = 0.25
+        context["sensors"]["reading"].clear()
+        assert case_logger.case_metrics[Case.DATIVE][0]["context"] == {"sensors": {"reading": [2]}}
+        assert case_logger.context_analysis["sensors"][0]["factor_value"] == {"reading": [2]}
+        with open(case_logger.export_case_report()) as stream:
+            assert json.load(stream)["case_effectiveness"]["DAT"]["avg_performance"] == 0.75
+
     def test_effectiveness_report_empty(self, case_logger):
         report = case_logger.get_case_effectiveness_report()
         assert report["case_effectiveness"] == {}
@@ -297,6 +353,22 @@ class TestBehavioralLogger:
         behavior_logger.log_behavior_context("foraging", {"density": 0.5}, True, 3.0)
         behavior_logger.log_behavior_context("foraging", {"density": 0.8}, False, 2.0)
         assert len(behavior_logger.behavior_contexts["foraging"]) == 2
+
+    def test_context_reuse_preserves_behavior_history_and_report(self, behavior_logger, insect):
+        sequence = ["explore", "forage"]
+        context = {"density": [0.25]}
+        behavior_logger.log_behavior_sequence(insect, sequence, [context, {}], 2.0)
+        behavior_logger.log_behavior_context("explore", context, True, 1.0)
+        context["density"][0] = 0.75
+        sequence.clear()
+        recorded = behavior_logger.behavior_sequences["explore->forage"][0]
+        assert recorded["behavior_sequence"] == ["explore", "forage"]
+        assert recorded["context_sequence"][0] == {"density": [0.25]}
+        transition = behavior_logger.behavior_transitions["explore->forage"][0]
+        assert transition["context"] == {"density": [0.25]}
+        with open(behavior_logger.export_behavioral_report()) as stream:
+            report = json.load(stream)["context_effectiveness"]["explore"]
+        assert report["context_analysis"]["density"]["avg_value"] == 0.25
 
     def test_behavioral_analysis_empty(self, behavior_logger):
         analysis = behavior_logger.get_behavioral_analysis()

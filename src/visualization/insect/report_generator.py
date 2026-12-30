@@ -12,7 +12,7 @@ from typing import Any, Dict
 
 import numpy as np
 
-from src.analysis.simulation_assessment import summarize_cases
+from src.analysis.simulation_assessment import normalized_insect_events, summarize_cases
 
 
 class ComprehensiveReportGenerator:
@@ -133,7 +133,7 @@ class ComprehensiveReportGenerator:
     
     def generate_behavioral_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate behavioral analysis report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
         
         # Analyze behavioral patterns
         behavioral_states = {}
@@ -205,7 +205,7 @@ class ComprehensiveReportGenerator:
     
     def generate_case_analysis_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate case analysis report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
         
         summary = summarize_cases(events)
         
@@ -371,7 +371,7 @@ This report analyzes the neural activity patterns, learning progress, and memory
     
     def generate_swarm_analysis_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate swarm analysis report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
         
         # Analyze swarm coordination. All metrics are derived from real event
         # data; no np.random.* fabrication.
@@ -460,7 +460,7 @@ This report analyzes the neural activity patterns, learning progress, and memory
     
     def generate_comprehensive_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate comprehensive summary report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
         
         # Calculate comprehensive metrics
         confidences = [event.get("processed_data", {}).get("confidence", 0.0) for event in events]

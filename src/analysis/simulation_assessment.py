@@ -11,11 +11,25 @@ import os
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
+from enum import Enum
 from typing import Any, Dict, Optional
 
 import numpy as np
 
 from src.utils.path_utils import get_output_dir
+
+
+def normalized_insect_events(events: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Use the log's case and state labels for grouping without changing live observations."""
+    normalized = []
+    for event in events:
+        labels = {}
+        for field in ("case", "behavioral_state"):
+            value = event.get(field)
+            if isinstance(value, Enum):
+                labels[field] = value.value
+        normalized.append({**event, **labels} if labels else event)
+    return normalized
 
 
 def iter_insect_transitions(events: Iterable[Mapping[str, Any]], field: str = "case"):
@@ -40,6 +54,7 @@ def count_insect_transitions(
 
 def summarize_cases(events: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
     """Keep case frequencies distinct from changes between successive observations."""
+    events = normalized_insect_events(events)
     transitions = count_insect_transitions(events)
     return {
         "case_usage": dict(Counter(event.get("case", "unknown") for event in events)),
