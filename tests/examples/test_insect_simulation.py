@@ -17,6 +17,7 @@ from src.examples.insect_visualization_example import (
     create_sample_environment,
     run_insect_simulation,
 )
+from src.examples.simplified_insect_simulation import run_simplified_simulation
 from src.models.insect.base import BehavioralState, SensoryInput
 from src.models.insect.species import AntModel, FruitFlyModel, HoneybeeModel
 from src.utils.output_organizer import SimulationOutputOrganizer
@@ -219,6 +220,11 @@ def test_reports_group_live_and_serialized_observations_together(tmp_path, seede
     assert live[4]["behavioral_state"] is BehavioralState.NAVIGATING
 
 
+def _read_reports(tmp_path, data):
+    paths = ComprehensiveReportGenerator(str(tmp_path)).generate_all_reports(data)
+    return {name: json.loads(Path(path).read_text()) for name, path in paths.items()}
+
+
 def test_individual_demo_records_each_live_step_once(tmp_path, seeded_simulation):
     environment = create_sample_environment()
     logs = InsectSimulationLogger(output_dir=str(tmp_path))
@@ -226,6 +232,7 @@ def test_individual_demo_records_each_live_step_once(tmp_path, seeded_simulation
     behaviors = BehavioralLogger(output_dir=str(tmp_path))
     steps = 16  # Cross the demo's first scheduled case change.
     histories = []
+    observations = []
     for model in (HoneybeeModel, AntModel, FruitFlyModel):
         insect = model()
         viz, timeline = _simulate_individual(
@@ -247,7 +254,14 @@ def test_individual_demo_records_each_live_step_once(tmp_path, seeded_simulation
             assert case["case"] is event.case is behavior["case"] is action.case
             assert state["state"] is event.behavioral_state is behavior["behavioral_state"]
             assert behavior["action_type"] == event.event_type == action.action_type
-            assert behavior["confidence"] == action.confidence
+            assert behavior["confidence"] == event.context["confidence"] == action.confidence
+            observations.append({
+                "step": step,
+                "insect_id": insect.id,
+                "case": action.case,
+                "behavioral_state": event.behavioral_state,
+                "processed_data": {"confidence": action.confidence},
+            })
             assert case["performance"] == event.performance
             assert event.performance["total_actions"] == step + 1
             np.testing.assert_array_equal(state["position"], event.position)
@@ -277,6 +291,41 @@ def test_individual_demo_records_each_live_step_once(tmp_path, seeded_simulation
         assert record["case"] == event.case.value
         assert record["performance"]["total_actions"] == event.context["step"] + 1
         assert record["position"] == event.position
+
+    # Replay the actual cohort export, including the logger's nested step and confidence.
+    before = deepcopy(exported)
+    reports = _read_reports(tmp_path / "logged", exported)
+    assert exported == before
+    assert reports == _read_reports(tmp_path / "live", {"events": observations})
+    assert reports["performance"]["average_confidence"] == pytest.approx(
+        np.mean([event["context"]["confidence"] for event in exported["events"]])
+    )
+    assert reports["swarm_analysis"]["swarm_coordination"]["step_0"]["total_insects_active"] == 3
+
+
+def test_simplified_case_performance_matches_action_confidence(tmp_path, monkeypatch, seeded_simulation):
+    monkeypatch.setattr("src.utils.output_organizer.get_output_dir", lambda: str(tmp_path))
+    run = Path(run_simplified_simulation())
+    raw = json.loads((run / "reports/raw_simulation/simulation_data.json").read_text())
+    log = run / "logs/insect_simulation_logs/simulation_events.json"
+    logged = [json.loads(line) for line in log.read_text().splitlines()]
+    assert len(logged) == len(raw["events"]) > 0
+    reports = _read_reports(tmp_path / "logged", {"events": logged})
+    assert reports == _read_reports(tmp_path / "raw", raw)
+
+    by_case = {}
+    for event in raw["events"]:
+        by_case.setdefault(event["case"], []).append(event["processed_data"]["confidence"])
+    path = run / "reports/case_effectiveness/case_effectiveness_report.json"
+    report = json.loads(path.read_text())
+    effectiveness = report["case_effectiveness"]
+    assert effectiveness.keys() == by_case.keys()
+    for case, confidences in by_case.items():
+        assert effectiveness[case]["total_usage"] == len(confidences)
+        assert effectiveness[case]["avg_performance"] == pytest.approx(np.mean(confidences))
+    assert report["context_analysis"]["step"]["avg_performance"] == pytest.approx(
+        reports["performance"]["average_confidence"]
+    )
 
 
 def test_case_trials_do_not_sum_or_reuse_lifetime_action_counts(seeded_simulation):

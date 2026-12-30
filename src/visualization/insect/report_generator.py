@@ -39,7 +39,7 @@ class ComprehensiveReportGenerator:
     
     def generate_performance_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate performance analysis report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
 
         def _conf(event):
             return event.get("processed_data", {}).get("confidence", 0.0)
@@ -279,7 +279,7 @@ class ComprehensiveReportGenerator:
     
     def generate_neural_activity_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate neural activity analysis report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
         
         # Generate neural activity patterns for each insect.
         # No fabricated neural-region activity: event data only carries

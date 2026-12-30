@@ -298,13 +298,8 @@ def run_comprehensive_simulation():
                 }
                 organizer.save_data(processed_metrics, "processed_metrics", f"metrics_{name.lower()}_step_{step:03d}.json")
                 
-                # Log case performance
-                case_metrics = {
-                    "case": current_case.value,
-                    "performance": selected_action.confidence,
-                    "total_actions": insect.performance_metrics.get("total_actions", 0),
-                    "success_rate": 0.8 if selected_action.confidence > 0.5 else 0.3
-                }
+                # The logger averages numeric metrics. Keep lifetime counters in the event context.
+                case_metrics = {"performance": selected_action.confidence}
                 case_logger.log_case_metrics(current_case, case_metrics, event_data, 1.0)
                 
                 # Also save to case performance logs directory for completeness

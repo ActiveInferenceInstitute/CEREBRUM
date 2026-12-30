@@ -141,7 +141,7 @@ class InsectCaseVisualizer:
             axes[0, 0].tick_params(axis='x', rotation=45)
         
         self._draw_case_timeline(axes[0, 1])
-        
+
         self._draw_case_confidence(axes[1, 0], self.case_history)
         
         # Plot case transitions
@@ -214,7 +214,7 @@ class InsectCaseVisualizer:
                 axes[0, 1].grid(True, alpha=0.3)
         
         self._draw_case_confidence(axes[1, 0], self.case_history)
-        
+
         self._draw_case_timeline(axes[1, 1])
         
         plt.tight_layout()

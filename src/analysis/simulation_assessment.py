@@ -20,15 +20,28 @@ from src.utils.path_utils import get_output_dir
 
 
 def normalized_insect_events(events: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """Use the log's case and state labels for grouping without changing live observations."""
+    """Expose the same labels, step and action confidence for live and logged events."""
     normalized = []
     for event in events:
-        labels = {}
+        updates = {}
         for field in ("case", "behavioral_state"):
             value = event.get(field)
             if isinstance(value, Enum):
-                labels[field] = value.value
-        normalized.append({**event, **labels} if labels else event)
+                updates[field] = value.value
+
+        # The logger wraps either a full simulation step or the individual action's
+        # context. Keep explicit event fields (including zero) and caller data intact.
+        context = event.get("context")
+        if isinstance(context, Mapping):
+            if "step" not in event and "step" in context:
+                updates["step"] = context["step"]
+            processed = event.get("processed_data", {})
+            if isinstance(processed, Mapping) and "confidence" not in processed:
+                for source in (context.get("processed_data"), context):
+                    if isinstance(source, Mapping) and "confidence" in source:
+                        updates["processed_data"] = {**processed, "confidence": source["confidence"]}
+                        break
+        normalized.append({**event, **updates} if updates else event)
     return normalized
 
 
