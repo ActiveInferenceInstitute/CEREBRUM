@@ -184,14 +184,18 @@ class NeuralNetworkModel(Model):
     def _activation_derivative(self, x: np.ndarray) -> np.ndarray:
         """Compute the hidden activation derivative at a pre-activation input."""
         if self.activation == 'relu':
-            return np.where(x > 0, 1, 0)
+            relu: np.ndarray = np.where(x > 0, 1, 0)
+            return relu
         elif self.activation == 'sigmoid':
             s = 1 / (1 + np.exp(-x))
-            return s * (1 - s)
+            sigmoid: np.ndarray = s * (1 - s)
+            return sigmoid
         elif self.activation == 'tanh':
-            return 1 - np.tanh(x)**2
+            tanh: np.ndarray = 1 - np.tanh(x)**2
+            return tanh
         else:
-            return np.ones_like(x)
+            ones: np.ndarray = np.ones_like(x)
+            return ones
     
     def _forward_pass(self, inputs: np.ndarray) -> Tuple[List[np.ndarray], List[_ClippedValues]]:
         """Cache clipped pre-activations and their masks for each layer."""
@@ -254,7 +258,8 @@ class NeuralNetworkModel(Model):
     def _cross_entropy_gradient(probabilities: np.ndarray, targets: np.ndarray) -> np.ndarray:
         """Differentiate the reported loss even when a row sums only approximately to one."""
         mass = np.sum(targets, axis=1, keepdims=True, dtype=np.result_type(probabilities, targets))
-        return (probabilities * mass - targets) / len(probabilities)
+        gradient: np.ndarray = (probabilities * mass - targets) / len(probabilities)
+        return gradient
 
     def _backward_with_metrics(
         self, X: np.ndarray, y: np.ndarray, y_pred: np.ndarray
