@@ -455,3 +455,39 @@ class TestRunComprehensiveWithPopulatedData:
         assert report["data_quality"]["data_richness"]["total_events"] == 5
         assert report["data_quality"]["data_richness"]["unique_insects"] == 2
 
+
+class TestTransitionsArePerInsect:
+    """Transitions pair successive events of one insect, not adjacent log lines."""
+
+    @staticmethod
+    def _write_interleaved_log(tmp_path):
+        for subdir in ["insect_simulation_logs", "case_performance_logs",
+                        "behavioral_logs", "insect_visualizations"]:
+            (tmp_path / subdir).mkdir(exist_ok=True)
+        events_path = tmp_path / "insect_simulation_logs" / "simulation_events.json"
+        # Two insects logged alternately; neither ever changes state or case.
+        events = []
+        for step in range(3):
+            events.append({"timestamp": float(step), "event_type": "step", "insect_id": "bee",
+                           "case": "NOMINATIVE", "behavioral_state": "foraging"})
+            events.append({"timestamp": float(step), "event_type": "step", "insect_id": "ant",
+                           "case": "ACCUSATIVE", "behavioral_state": "resting"})
+        with open(events_path, "w") as f:
+            for e in events:
+                f.write(json.dumps(e) + "\n")
+
+    def test_state_transitions_do_not_cross_insects(self, tmp_path):
+        self._write_interleaved_log(tmp_path)
+        analyzer = SimulationEffectivenessAnalyzer(output_dir=str(tmp_path))
+        result = analyzer.analyze_behavioral_patterns()
+        assert result["state_transitions"] == {
+            ("foraging", "foraging"): 2,
+            ("resting", "resting"): 2,
+        }
+
+    def test_case_transitions_do_not_cross_insects(self, tmp_path):
+        self._write_interleaved_log(tmp_path)
+        analyzer = SimulationEffectivenessAnalyzer(output_dir=str(tmp_path))
+        result = analyzer.analyze_case_effectiveness()
+        assert result["case_transitions"]["total_transitions"] == 0
+        assert result["case_transitions"]["transition_types"] == {}
