@@ -20,7 +20,7 @@ from src.models.insect.species import HoneybeeModel, AntModel, FruitFlyModel
 from src.models.insect.base import SensoryInput
 from src.visualization.insect import InsectSimulationLogger, CasePerformanceLogger, BehavioralLogger
 from src.utils.output_organizer import SimulationOutputOrganizer
-from src.analysis.simulation_assessment import SimulationEffectivenessAnalyzer
+from src.analysis.simulation_assessment import SimulationEffectivenessAnalyzer, summarize_cases
 
 
 def run_simplified_simulation():
@@ -43,9 +43,9 @@ def run_simplified_simulation():
     
     # Initialize loggers
     print("Initializing Logging Components...")
-    simulation_logger = InsectSimulationLogger()
-    case_logger = CasePerformanceLogger()
-    behavior_logger = BehavioralLogger()
+    simulation_logger = InsectSimulationLogger(output_dir=organizer.get_logs_path())
+    case_logger = CasePerformanceLogger(output_dir=organizer.get_logs_path())
+    behavior_logger = BehavioralLogger(output_dir=organizer.get_logs_path())
     
     print("✅ All components initialized successfully")
     
@@ -64,6 +64,7 @@ def run_simplified_simulation():
     
     print(f"\nRunning simulation for {simulation_steps} steps...")
     
+    start_time = time.monotonic()
     # Main simulation loop
     for step in range(simulation_steps):
         for i, (insect, name) in enumerate(zip(insects, insect_names)):
@@ -78,11 +79,15 @@ def run_simplified_simulation():
             
             # Process sensory input
             processed_data = insect.process_sensory_input(sensory_input)
+            selected_action = insect.select_action({
+                "sensory_data": processed_data, "timestamp": sensory_input.timestamp,
+                "step": step, "insect_id": name,
+            })
             
             # Get current state
             current_case = insect.current_case
             current_behavior = insect.behavioral_state
-            current_position = [0.0, 0.0, 0.0]  # Default position
+            current_position = insect.position.tolist()
             
             # Log simulation event
             event_data = {
@@ -99,8 +104,8 @@ def run_simplified_simulation():
                     "mechanosensory": sensory_input.mechanosensory.tolist()
                 },
                 "processed_data": {
-                    "action_selected": processed_data.get("action", "unknown"),
-                    "confidence": processed_data.get("confidence", 0.0),
+                    "action_selected": selected_action.action_type,
+                    "confidence": selected_action.confidence,
                     "total_actions": insect.performance_metrics.get("total_actions", 0),
                     "case_transformations": insect.performance_metrics.get("case_transformations", 0)
                 }
@@ -109,20 +114,15 @@ def run_simplified_simulation():
             simulation_data["events"].append(event_data)
             simulation_logger.log_event(insect, "simulation_step", event_data)
             
-            # Log case performance
-            case_metrics = {
-                "case": current_case.value,
-                "performance": processed_data.get("confidence", 0.0),
-                "total_actions": insect.performance_metrics.get("total_actions", 0),
-                "success_rate": 0.8 if processed_data.get("confidence", 0.0) > 0.5 else 0.3
-            }
+            # The logger averages numeric metrics. Keep lifetime counters in the event context.
+            case_metrics = {"performance": selected_action.confidence}
             case_logger.log_case_metrics(current_case, case_metrics, event_data, 1.0)
             
             # Log behavioral patterns
             behavior_data = {
                 "behavior_type": current_behavior.value,
                 "duration": 1.0,
-                "success": processed_data.get("confidence", 0.0) > 0.5,
+                "success": selected_action.confidence > 0.5,
                 "energy_cost": 0.01
             }
             behavior_logger.log_behavior_context(
@@ -132,17 +132,13 @@ def run_simplified_simulation():
                 behavior_data["duration"]
             )
             
-            # Update performance metrics
-            insect.performance_metrics["total_actions"] += 1
-            
             # Occasionally trigger case transformations
             if step % 10 == 0 and step > 0:
                 # Simulate case transformation
                 from src.core.model import Case
                 cases = list(Case)
                 new_case = np.random.choice(cases)
-                if insect.transform_case(new_case):
-                    insect.performance_metrics["case_transformations"] += 1
+                if new_case != current_case and insect.transform_case(new_case):
                     print(f"  {name} transformed case to {new_case.value}")
             
             # Generate simple visualizations every 25 steps
@@ -191,22 +187,11 @@ def run_simplified_simulation():
         "total_events": len(simulation_data["events"]),
         "total_visualizations": len(simulation_data["visualizations"]),
         "insect_types": insect_names,
-        "simulation_duration": time.time() - time.time(),  # Will be updated
-        "case_transitions": {},
+        "simulation_duration": time.monotonic() - start_time,
+        **summarize_cases(simulation_data["events"]),
         "behavioral_states": {},
         "performance_metrics": {}
     }
-    
-    # Analyze case transitions
-    case_transitions = {}
-    for i in range(len(simulation_data["events"]) - 1):
-        current_case = simulation_data["events"][i]["case"]
-        next_case = simulation_data["events"][i + 1]["case"]
-        if current_case != next_case:
-            transition = f"{current_case}->{next_case}"
-            case_transitions[transition] = case_transitions.get(transition, 0) + 1
-    
-    summary_data["case_transitions"] = case_transitions
     
     # Analyze behavioral states
     behavioral_states = {}
@@ -252,7 +237,7 @@ def run_simplified_simulation():
     print(f"Output Directory: {organizer.get_simulation_path()}")
     print(f"Total Events Logged: {len(simulation_data['events'])}")
     print(f"Visualizations Generated: {len(simulation_data['visualizations'])}")
-    print(f"Case Transitions Observed: {len(case_transitions)}")
+    print(f"Case Transitions Observed: {sum(summary_data['case_transitions'].values())}")
     print(f"Behavioral States: {len(behavioral_states)}")
     print(f"Average Confidence: {summary_data['performance_metrics']['average_confidence']:.3f}")
     print(f"Assessment Score: {assessment_report['overall_assessment']['score']}/100")
@@ -287,4 +272,4 @@ if __name__ == "__main__":
         print(f"\n❌ Simulation failed with error: {e}")
         import traceback
         traceback.print_exc()
-        sys.exit(1) 
+        sys.exit(1)

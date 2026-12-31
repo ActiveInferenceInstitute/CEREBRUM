@@ -12,6 +12,8 @@ from typing import Any, Dict
 
 import numpy as np
 
+from src.analysis.simulation_assessment import normalized_insect_events, summarize_cases
+
 
 class ComprehensiveReportGenerator:
     """Generates comprehensive reports in multiple formats."""
@@ -37,7 +39,7 @@ class ComprehensiveReportGenerator:
     
     def generate_performance_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate performance analysis report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
 
         def _conf(event):
             return event.get("processed_data", {}).get("confidence", 0.0)
@@ -131,7 +133,7 @@ class ComprehensiveReportGenerator:
     
     def generate_behavioral_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate behavioral analysis report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
         
         # Analyze behavioral patterns
         behavioral_states = {}
@@ -203,16 +205,9 @@ class ComprehensiveReportGenerator:
     
     def generate_case_analysis_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate case analysis report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
         
-        # Analyze case transitions
-        case_transitions = {}
-        for i in range(len(events) - 1):
-            current_case = events[i].get("case", "unknown")
-            next_case = events[i + 1].get("case", "unknown")
-            if current_case != next_case:
-                transition = f"{current_case}->{next_case}"
-                case_transitions[transition] = case_transitions.get(transition, 0) + 1
+        summary = summarize_cases(events)
         
         # Analyze case effectiveness (real confidence data only; no synthetic
         # "appropriateness" field fabricated from thin air).
@@ -229,17 +224,10 @@ class ComprehensiveReportGenerator:
         
         case_analysis = {
             "total_events": len(events),
-            "case_transitions": case_transitions,
+            "case_transitions": summary["case_transitions"],
             "case_effectiveness": case_effectiveness,
-            "case_distribution": {}
+            "case_distribution": summary["case_usage"]
         }
-        
-        # Calculate case distribution
-        case_counts = {}
-        for event in events:
-            case = event.get("case", "unknown")
-            case_counts[case] = case_counts.get(case, 0) + 1
-        case_analysis["case_distribution"] = case_counts
         
         # Save JSON report
         json_path = os.path.join(self.reports_dir, "case_analysis", "case_analysis_report.json")
@@ -261,7 +249,7 @@ class ComprehensiveReportGenerator:
 
 ## Overview
 - **Total Events**: {case_data['total_events']}
-- **Case Transitions**: {len(case_data['case_transitions'])}
+- **Case Transitions**: {sum(case_data['case_transitions'].values())}
 - **Unique Cases**: {len(case_data['case_distribution'])}
 
 ## Case Distribution
@@ -291,7 +279,7 @@ class ComprehensiveReportGenerator:
     
     def generate_neural_activity_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate neural activity analysis report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
         
         # Generate neural activity patterns for each insect.
         # No fabricated neural-region activity: event data only carries
@@ -383,7 +371,7 @@ This report analyzes the neural activity patterns, learning progress, and memory
     
     def generate_swarm_analysis_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate swarm analysis report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
         
         # Analyze swarm coordination. All metrics are derived from real event
         # data; no np.random.* fabrication.
@@ -472,7 +460,7 @@ This report analyzes the neural activity patterns, learning progress, and memory
     
     def generate_comprehensive_report(self, simulation_data: Dict[str, Any]) -> str:
         """Generate comprehensive summary report."""
-        events = simulation_data.get("events", [])
+        events = normalized_insect_events(simulation_data.get("events", []))
         
         # Calculate comprehensive metrics
         confidences = [event.get("processed_data", {}).get("confidence", 0.0) for event in events]
@@ -572,4 +560,4 @@ This report analyzes the neural activity patterns, learning progress, and memory
 *Report generated on {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*
 """
         
-        return md 
+        return md

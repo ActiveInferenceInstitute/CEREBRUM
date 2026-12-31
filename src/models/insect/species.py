@@ -104,12 +104,13 @@ class HoneybeeModel(InsectModel):
         logger.info("Initialized HoneybeeModel")
     
     def perform_waggle_dance(self, food_location: np.ndarray, food_quality: float) -> Dict[str, Any]:
-        """Perform waggle dance to communicate food location."""
+        """Encode distance and direction, including elevation in radians for 3D targets."""
         # Calculate dance parameters
-        distance = np.linalg.norm(food_location - self.position)
-        direction = np.arctan2(food_location[1] - self.position[1], 
-                             food_location[0] - self.position[0])
-        
+        displacement = self._displacement_to(food_location)
+        distance = np.linalg.norm(displacement)
+        direction = np.arctan2(displacement[1], displacement[0])
+        elevation = np.arctan2(displacement[2], np.hypot(displacement[0], displacement[1]))
+
         # Waggle duration correlates with distance
         waggle_duration = distance * 0.1
         
@@ -119,6 +120,7 @@ class HoneybeeModel(InsectModel):
         dance_info = {
             'distance': distance,
             'direction': direction,
+            'elevation': elevation,
             'quality': food_quality,
             'waggle_duration': waggle_duration,
             'dance_angle': dance_angle,
@@ -129,18 +131,16 @@ class HoneybeeModel(InsectModel):
         return dance_info
     
     def decode_waggle_dance(self, dance_info: Dict[str, Any]) -> np.ndarray:
-        """Decode waggle dance to extract food location."""
+        """Decode a relative displacement, treating older dances as horizontal."""
         distance = dance_info['distance']
         direction = dance_info['direction']
-        
-        # Convert polar coordinates to cartesian
-        food_location = self.position + np.array([
-            distance * np.cos(direction),
-            distance * np.sin(direction),
-            0.0
+        elevation = dance_info.get('elevation', 0.0)
+        horizontal = distance * np.cos(elevation)
+        return self.position + np.array([
+            horizontal * np.cos(direction),
+            horizontal * np.sin(direction),
+            distance * np.sin(elevation),
         ])
-        
-        return food_location
 
 
 class AntModel(InsectModel):
@@ -224,7 +224,7 @@ class AntModel(InsectModel):
         """Follow pheromone trail."""
         if trail_concentration > 0.1:  # Threshold for detection
             # Move toward trail
-            direction = trail_position - self.position
+            direction = self._displacement_to(trail_position)
             if np.linalg.norm(direction) > 0.1:
                 normalized_direction = direction / np.linalg.norm(direction)
                 self.position += normalized_direction * 0.1
@@ -295,7 +295,7 @@ class FruitFlyModel(InsectModel):
     
     def perform_courtship_song(self, target_position: np.ndarray) -> Dict[str, Any]:
         """Perform courtship song."""
-        distance = np.linalg.norm(target_position - self.position)
+        distance = np.linalg.norm(self._displacement_to(target_position))
         
         if distance < 0.5:  # Close enough for courtship
             song_info = {
@@ -313,13 +313,13 @@ class FruitFlyModel(InsectModel):
     
     def detect_fruit(self, fruit_position: np.ndarray, fruit_ripeness: float) -> bool:
         """Detect and approach fruit."""
-        distance = np.linalg.norm(fruit_position - self.position)
+        direction = self._displacement_to(fruit_position)
+        distance = np.linalg.norm(direction)
         
         if distance < 0.3 and fruit_ripeness > 0.5:
             # Move toward fruit
-            direction = fruit_position - self.position
-            if np.linalg.norm(direction) > 0.05:
-                normalized_direction = direction / np.linalg.norm(direction)
+            if distance > 0.05:
+                normalized_direction = direction / distance
                 self.position += normalized_direction * 0.05
             return True
         

@@ -7,31 +7,27 @@ including case-based reasoning visualization, neural activity tracking, behavior
 and swarm dynamics with special emphasis on case relevance and effectiveness.
 """
 
-import sys
 import os
+import sys
 import time
-import numpy as np
+from collections.abc import Callable
+from typing import Any, Dict, List
+
 import matplotlib
-matplotlib.use('Agg')  # Use non-interactive backend
+import numpy as np
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from typing import List, Dict, Any
 
-# Add the src directory to the path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+if not __package__:
+    sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
-from src.models.insect import (
-    InsectModel, 
-    HoneybeeModel, 
-    AntModel, 
-    FruitFlyModel
-)
 from src.core.model import Case
-from src.models.insect.base import BehavioralState
+from src.models.insect import AntModel, FruitFlyModel, HoneybeeModel, InsectModel
+from src.models.insect.base import BehavioralState, SensoryInput
 from src.visualization.insect import (
-    InsectVisualizer,
     InsectSimulationVisualizer,
     CaseRelevanceVisualizer,
-    NeuralStructureVisualizer,
     BrainActivityVisualizer,
     BehaviorPatternVisualizer,
     SwarmBehaviorVisualizer,
@@ -66,94 +62,115 @@ def create_sample_environment() -> Dict[str, Any]:
     }
 
 
-def run_insect_simulation(insect: InsectModel, environment: Dict[str, Any], 
-                         steps: int = 100) -> List[Dict[str, Any]]:
-    """
-    Run a simulation with an insect model and track all events.
-    
-    Args:
-        insect: The insect model to simulate
-        environment: Environment data
-        steps: Number of simulation steps
-        
-    Returns:
-        List of simulation events
+def run_insect_simulation(
+    insect: InsectModel,
+    environment: Dict[str, Any],
+    steps: int = 100,
+    *,
+    trial_context: Dict[str, Any] | None = None,
+    on_step: Callable[[Dict[str, Any]], None] | None = None,
+) -> List[Dict[str, Any]]:
+    """Return one event per action, notifying the observer while the step is live.
+
+    A supplied trial context holds the selected case and scenario fixed. Free runs
+    periodically change case before selecting the next action.
     """
     events = []
-    
-    # Initialize insect position
-    if hasattr(insect, 'position'):
-        insect.position = np.array([0.0, 0.0, 0.0])
-    
+    insect.position = np.zeros(3)
+    action_states = {
+        "foraging": BehavioralState.FORAGING,
+        "navigate": BehavioralState.NAVIGATING,
+        "navigating": BehavioralState.NAVIGATING,
+        "communicate": BehavioralState.COMMUNICATING,
+        "communicating": BehavioralState.COMMUNICATING,
+    }
+
     for step in range(steps):
-        # Create context based on current state
+        if trial_context is None and step and step % 15 == 0:
+            available = [case for case in Case if case != insect.current_case]
+            insect.transform_case(np.random.choice(available))
+
+        scenario = trial_context
+        if scenario is None:
+            scenario = {
+                "energy_level": 0.8 - step * 0.001,
+                "food_available": step % 20 < 10,
+                "threat_level": 0.1 if step % 30 == 0 else 0.0,
+                "colony_size": 50 + step // 10,
+            }
+        timestamp = time.time()
         context = {
-            'step': step,
-            'timestamp': time.time(),
-            'environment': environment,
-            'energy_level': 0.8 - (step * 0.001),  # Decreasing energy
-            'food_available': step % 20 < 10,  # Periodic food availability
-            'threat_level': 0.1 if step % 30 == 0 else 0.0,  # Periodic threats
-            'colony_size': 50 + step // 10  # Growing colony
+            **scenario,
+            "step": step,
+            "timestamp": timestamp,
+            "environment": environment,
+            "insect_id": insect.id,
         }
-        
-        # Generate sensory input
-        from src.models.insect.base import SensoryInput
         sensory_input = SensoryInput(
             visual=np.random.randn(10),
             olfactory=np.random.randn(5),
             pheromonal=np.random.randn(3),
             mechanosensory=np.random.randn(4),
-            timestamp=time.time()
+            timestamp=timestamp,
         )
-        
-        # Process sensory input
         processed_data = insect.process_sensory_input(sensory_input)
-        
-        # Select action based on current case and context
         action = insect.select_action(context)
-        
-        # Update behavioral state based on action
-        if action.action_type == "foraging":
-            insect.update_behavioral_state(BehavioralState.FORAGING)
-        elif action.action_type == "navigating":
-            insect.update_behavioral_state(BehavioralState.NAVIGATING)
-        elif action.action_type == "communicating":
-            insect.update_behavioral_state(BehavioralState.COMMUNICATING)
-        else:
-            insect.update_behavioral_state(BehavioralState.IDLE)
-        
-        # Randomly change case based on context
-        if step % 15 == 0:  # Change case every 15 steps
-            available_cases = [case for case in Case if case != insect.current_case]
-            if available_cases:
-                new_case = np.random.choice(available_cases)
-                insect.transform_case(new_case)
-        
-        # Update position (simple movement)
-        if hasattr(insect, 'position'):
-            movement = np.random.randn(3) * 0.1
-            insect.position += movement
-        
-        # Record event
+        insect.update_behavioral_state(action_states.get(action.action_type, BehavioralState.IDLE))
+        insect.position += np.random.randn(3) * 0.1
+
         event = {
-            'step': step,
-            'timestamp': time.time(),
-            'case': insect.current_case,
-            'behavioral_state': insect.behavioral_state,
-            'position': insect.position.tolist() if hasattr(insect, 'position') else [0.0, 0.0, 0.0],
-            'action': action.action_type,
-            'performance': insect.get_performance_summary(),
-            'context': context,
-            'sensory_data': {k: v.tolist() if isinstance(v, np.ndarray) else v for k, v in processed_data.items()}
+            "step": step,
+            "timestamp": timestamp,
+            "insect_id": insect.id,
+            "case": action.case,
+            "behavioral_state": insect.behavioral_state,
+            "position": insect.position.tolist(),
+            "action": action.action_type,
+            "performance": insect.get_performance_summary(),
+            "context": {**context, "confidence": action.confidence},
+            "processed_data": {
+                "action_selected": action.action_type,
+                "confidence": action.confidence,
+            },
+            "sensory_data": {
+                key: value.tolist() if isinstance(value, np.ndarray) else value
+                for key, value in processed_data.items()
+            },
         }
-        
         events.append(event)
-        
-        # Add some delay for visualization
-        time.sleep(0.01)
-    
+        if on_step is not None:
+            on_step(event)
+
     return events
+
+
+def _simulate_individual(
+    insect: InsectModel,
+    environment: Dict[str, Any],
+    simulation_logger: InsectSimulationLogger,
+    case_logger: CasePerformanceLogger,
+    behavior_logger: BehavioralLogger,
+    steps: int = 50,
+) -> tuple[CaseRelevanceVisualizer, BehaviorPatternVisualizer]:
+    """Collect this individual's plots and append its observations to the cohort logs."""
+    visualizer = CaseRelevanceVisualizer(output_dir=simulation_logger.output_dir)
+    behavior_visualizer = BehaviorPatternVisualizer()
+
+    def observe(event):
+        visualizer.update_history(insect, event["timestamp"])
+        behavior_visualizer.track_behavior(insect, event)
+        context = event["context"]
+        simulation_logger.log_event(insect, event["action"], context)
+        case_logger.log_case_metrics(
+            event["case"], {"confidence": context["confidence"]}, context, duration=1.0
+        )
+        # Here success means the model selected an action during the step.
+        behavior_logger.log_behavior_context(
+            event["action"], context, success=bool(event["action"]), duration=1.0
+        )
+
+    run_insect_simulation(insect, environment, steps=steps, on_step=observe)
+    return visualizer, behavior_visualizer
 
 
 def demonstrate_individual_insect_visualization():
@@ -171,60 +188,19 @@ def demonstrate_individual_insect_visualization():
     insects = [honeybee, ant, fruit_fly]
     insect_names = ['Honeybee', 'Ant', 'Fruit Fly']
     
-    # Initialize visualizers
-    visualizer = InsectVisualizer()
-    case_visualizer = InsectCaseVisualizer()
-    case_relevance_visualizer = CaseRelevanceVisualizer()
-    neural_visualizer = NeuralStructureVisualizer()
-    brain_visualizer = BrainActivityVisualizer()
-    behavior_visualizer = BehaviorPatternVisualizer()
-    
-    # Initialize loggers
-    simulation_logger = InsectSimulationLogger()
-    case_logger = CasePerformanceLogger()
-    behavior_logger = BehavioralLogger()
-    
-    # Run simulations and create visualizations
-    for insect, name in zip(insects, insect_names):
+    # Only the cohort reports share state across insects.
+    cohort_dir = os.path.join(get_output_dir(), "insect_visualization_cohort")
+    simulation_logger = InsectSimulationLogger(output_dir=cohort_dir)
+    case_logger = CasePerformanceLogger(output_dir=cohort_dir)
+    behavior_logger = BehavioralLogger(output_dir=cohort_dir)
+
+    for insect, name in zip(insects, insect_names, strict=True):
         print(f"\nRunning simulation for {name}...")
-        
-        # Run simulation
-        events = run_insect_simulation(insect, environment, steps=50)
-        
-        # Update visualizer history
-        for event in events:
-            visualizer.update_history(insect, event['timestamp'])
-            case_visualizer.track_case_usage(insect, event['context'])
-            
-            # Log events
-            simulation_logger.log_event(insect, event['action'], event['context'])
-            
-            # Log case performance
-            success_rate = 0.8 if event['action'] in ['foraging', 'navigating'] else 0.6
-            energy_efficiency = 0.7 if event['behavioral_state'] == BehavioralState.FORAGING else 0.5
-            information_gain = 0.6 if event['action'] == 'communicating' else 0.3
-            
-            # Filter performance metrics to only include numeric values
-            performance_metrics = {
-                k: v for k, v in event['performance'].items() 
-                if isinstance(v, (int, float)) and not isinstance(v, bool)
-            }
-            
-            case_logger.log_case_metrics(
-                insect.current_case, 
-                performance_metrics, 
-                event['context'], 
-                1.0
-            )
-            
-            # Log behavioral patterns
-            behavior_logger.log_behavior_context(
-                event['action'],
-                event['context'],
-                success_rate > 0.5,
-                1.0
-            )
-        
+        visualizer, behavior_visualizer = _simulate_individual(
+            insect, environment, simulation_logger, case_logger, behavior_logger
+        )
+        brain_visualizer = BrainActivityVisualizer()
+
         # Create visualizations
         output_dir = get_output_dir()
         timestamp = time.strftime("%Y%m%d_%H%M%S")
@@ -251,8 +227,7 @@ def demonstrate_individual_insect_visualization():
         plt.close(fig4)
         
         # Case effectiveness
-        context = {'food_available': True, 'threat_level': 0.1, 'energy_level': 0.7}
-        fig5 = case_relevance_visualizer.visualize_case_relevance(insect, context)
+        fig5 = visualizer.visualize_case_relevance(insect, {})
         fig5.savefig(f"{base_path}_case_relevance.png", dpi=150, bbox_inches='tight')
         plt.close(fig5)
         
@@ -268,7 +243,7 @@ def demonstrate_individual_insect_visualization():
         
         print(f"Created visualizations for {name} in {base_path}")
     
-    # Export logged data
+    # Export the cohort once, after all individual dashboards are complete.
     simulation_logger.export_data('json')
     case_logger.export_case_report('json')
     behavior_logger.export_behavioral_report('json')
@@ -413,6 +388,35 @@ def demonstrate_swarm_visualization():
     print("Swarm visualization demo completed!")
 
 
+def _run_case_trial(
+    insect: InsectModel,
+    environment: Dict[str, Any],
+    case: Case,
+    context: Dict[str, Any],
+    case_visualizer: InsectCaseVisualizer,
+    transition_visualizer: CaseTransitionVisualizer,
+    effectiveness_visualizer: CaseEffectivenessVisualizer,
+    steps: int = 20,
+) -> int:
+    """Run one controlled trial and count only actions selected during this trial."""
+    previous = insect.current_case
+    if not insect.transform_case(case):
+        raise ValueError(f"Cannot run trial for {case.value} from {previous.value}")
+    if previous != case:
+        transition_visualizer.track_transition(previous, case, context, success=True)
+
+    def observe(event):
+        case_visualizer.track_case_usage(insect, event["context"])
+
+    before = insect.performance_metrics["total_actions"]
+    run_insect_simulation(
+        insect, environment, steps=steps, trial_context=context, on_step=observe
+    )
+    total_actions = insect.performance_metrics["total_actions"] - before
+    effectiveness_visualizer.track_effectiveness(case, {"total_actions": total_actions}, context)
+    return total_actions
+
+
 def demonstrate_case_analysis():
     """Demonstrate comprehensive case analysis capabilities."""
     print("\n=== Case Analysis Demo ===")
@@ -442,31 +446,12 @@ def demonstrate_case_analysis():
         print(f"\nTesting cases in context: {context_name}")
         
         for case in Case:
-            # Set case
-            insect.transform_case(case)
-            
-            # Run short simulation
-            events = run_insect_simulation(insect, environment, steps=20)
-            
-            # Calculate performance metrics
-            total_actions = sum(event['performance']['total_actions'] for event in events)
-            success_rate = 0.8 if case in [Case.ACCUSATIVE, Case.DATIVE] else 0.6
-            energy_efficiency = 0.7 if case == Case.INSTRUMENTAL else 0.5
-            information_gain = 0.6 if case == Case.DATIVE else 0.3
-            
-            # Track case performance
-            effectiveness_visualizer.track_effectiveness(case, {'total_actions': total_actions}, context)
-            
-            # Track transitions
-            if len(events) > 1:
-                for i in range(len(events) - 1):
-                    from_case = events[i]['case']
-                    to_case = events[i + 1]['case']
-                    if from_case != to_case:
-                        transition_visualizer.track_transition(from_case, to_case, context, True)
-            
-            print(f"  {case.value}: {total_actions} actions, success rate: {success_rate:.2f}")
-    
+            total_actions = _run_case_trial(
+                insect, environment, case, context,
+                case_visualizer, transition_visualizer, effectiveness_visualizer,
+            )
+            print(f"  {case.value}: {total_actions} actions")
+
     # Create case analysis visualizations
     output_dir = get_output_dir()
     timestamp = time.strftime("%Y%m%d_%H%M%S")
@@ -478,18 +463,19 @@ def demonstrate_case_analysis():
     plt.close(fig1)
     
     # Case effectiveness
-    context = {'food_available': True, 'threat_level': 0.1, 'energy_level': 0.7}
-    fig2 = case_visualizer.visualize_case_effectiveness(insect, context)
+    fig2 = case_visualizer.visualize_case_effectiveness(insect, {"trials": "All contexts"})
     fig2.savefig(f"{base_path}_case_effectiveness.png", dpi=150, bbox_inches='tight')
     plt.close(fig2)
     
     # Transition patterns
     fig3 = transition_visualizer.visualize_transition_patterns()
+    fig3.suptitle("Scheduled changes between case trials")
     fig3.savefig(f"{base_path}_transition_patterns.png", dpi=150, bbox_inches='tight')
     plt.close(fig3)
     
     # Effectiveness trends
     fig4 = effectiveness_visualizer.visualize_effectiveness_trends()
+    fig4.suptitle("Actions selected per trial")
     fig4.savefig(f"{base_path}_effectiveness_trends.png", dpi=150, bbox_inches='tight')
     plt.close(fig4)
     
@@ -501,25 +487,14 @@ def main():
     print("CEREBRUM Insect Visualization Example")
     print("=" * 50)
     
-    try:
-        # Demonstrate individual insect visualization
-        demonstrate_individual_insect_visualization()
-        
-        # Demonstrate swarm visualization
-        demonstrate_swarm_visualization()
-        
-        # Demonstrate case analysis
-        demonstrate_case_analysis()
-        
-        print("\n" + "=" * 50)
-        print("All visualization demonstrations completed successfully!")
-        print(f"Check the output directory: {get_output_dir()}")
-        
-    except Exception as e:
-        print(f"Error during visualization demo: {e}")
-        import traceback
-        traceback.print_exc()
+    demonstrate_individual_insect_visualization()
+    demonstrate_swarm_visualization()
+    demonstrate_case_analysis()
+
+    print("\n" + "=" * 50)
+    print("All visualization demonstrations completed successfully!")
+    print(f"Check the output directory: {get_output_dir()}")
 
 
 if __name__ == "__main__":
-    main() 
+    main()

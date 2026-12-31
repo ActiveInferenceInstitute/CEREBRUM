@@ -21,9 +21,13 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../.
 
 from src.models.insect.species import HoneybeeModel, AntModel, FruitFlyModel
 from src.models.insect.base import SensoryInput
-from src.visualization.insect import *
+from src.visualization.insect import (
+    BehavioralLogger, BehaviorPatternVisualizer, BrainActivityVisualizer,
+    CasePerformanceLogger, InsectCaseVisualizer, InsectSimulationLogger,
+    NeuralStructureVisualizer,
+)
 from src.utils.output_organizer import SimulationOutputOrganizer
-from src.analysis.simulation_assessment import SimulationEffectivenessAnalyzer
+from src.analysis.simulation_assessment import SimulationEffectivenessAnalyzer, summarize_cases
 from src.visualization.insect.comprehensive_visualizer import ComprehensiveVisualizer
 from src.visualization.insect.report_generator import ComprehensiveReportGenerator
 
@@ -83,36 +87,39 @@ class TerminalLogger:
             print(f"⚠️  Warning: Could not save terminal log: {e}")
 
 
-class NeuralStructureProcessor:
-    """Simple neural structure processor to fix the process_input error."""
-    
-    def __init__(self, input_dim: int, output_dim: int, structure_type: str):
-        self.input_dim = input_dim
-        self.output_dim = output_dim
-        self.structure_type = structure_type
-        self.activity = np.random.rand(output_dim)
-        self.weights = np.random.randn(input_dim, output_dim) * 0.1
-        self.learning_rate = 0.01
-        self.case_assignment = None
-        self.input_connections = []
-        self.output_connections = []
-        self.priority = 1
-        
-    def process_input(self, input_data: np.ndarray) -> np.ndarray:
-        """Process input through the neural structure."""
-        if len(input_data) != self.input_dim:
-            # Pad or truncate to match input dimension
-            if len(input_data) < self.input_dim:
-                padded = np.zeros(self.input_dim)
-                padded[:len(input_data)] = input_data
-                input_data = padded
-            else:
-                input_data = input_data[:self.input_dim]
-        
-        # Simple linear transformation
-        output = np.dot(input_data, self.weights)
-        self.activity = np.tanh(output)  # Apply activation function
-        return self.activity
+def _save_environment(organizer, step, positions):
+    """Sample one shared environment for all positions recorded at this step."""
+    state = {
+        "step": step,
+        "timestamp": time.time(),
+        "insect_positions": positions,
+        "environment_conditions": {
+            "temperature": 25.0 + np.random.normal(0, 2),
+            "humidity": 60.0 + np.random.normal(0, 10),
+            "light_intensity": 1000.0 + np.random.normal(0, 200),
+            "food_availability": np.random.uniform(0.1, 1.0),
+        },
+        "social_context": {
+            "nearby_insects": len(positions) - 1,
+            "communication_signals": np.random.randint(0, 5),
+            "colony_activity": np.random.uniform(0.3, 0.9),
+        },
+    }
+    organizer.save_data(state, "environment_states", f"environment_step_{step:03d}.json")
+
+
+def _save_dashboard(organizer, step, name, insect, case_visualizer, behavior_visualizer):
+    """Save a single dashboard and release its figure even if rendering or saving fails."""
+    fig, axes = plt.subplots(2, 3, figsize=(18, 12), layout="constrained")
+    try:
+        fig.suptitle(f"{name} Simulation Dashboard - Step {step}", fontsize=16)
+        ComprehensiveVisualizer.draw_insect_dashboard(
+            axes, insect, case_visualizer, behavior_visualizer
+        )
+        filename = f"{name.lower()}_dashboard_step_{step:03d}.png"
+        return organizer.save_visualization(fig, filename, "individual_insects")
+    finally:
+        plt.close(fig)
 
 
 def run_comprehensive_simulation():
@@ -141,53 +148,14 @@ def run_comprehensive_simulation():
         fruit_fly = FruitFlyModel()
         print("✅ Insect models initialized successfully")
         
-        # Fix neural structures to have proper process_input methods
-        print("🔧 Configuring neural structures...")
-        for insect in [honeybee, ant, fruit_fly]:
-            # Replace dictionary neural structures with proper processor objects
-            if hasattr(insect, 'neural_structure'):
-                for key, structure in insect.neural_structure.items():
-                    if isinstance(structure, dict):
-                        # Create processor based on structure type
-                        if 'optic_lobe' in key:
-                            processor = NeuralStructureProcessor(10, 200, 'optic_lobe')
-                        elif 'antennal_lobe' in key:
-                            processor = NeuralStructureProcessor(5, 30, 'antennal_lobe')
-                        elif 'mushroom_body' in key:
-                            processor = NeuralStructureProcessor(30, 100, 'mushroom_body')
-                        elif 'central_complex' in key:
-                            processor = NeuralStructureProcessor(100, 50, 'central_complex')
-                        elif 'ventral_nerve_cord' in key:
-                            processor = NeuralStructureProcessor(4, 60, 'ventral_nerve_cord')
-                        else:
-                            processor = NeuralStructureProcessor(10, 20, key)
-                        
-                        # Preserve original data as attributes
-                        for attr, value in structure.items():
-                            setattr(processor, attr, value)
-                        
-                        insect.neural_structure[key] = processor
-        print("✅ Neural structures configured successfully")
-        
         # Initialize all visualizers and loggers
         print("\n🎨 Initializing Visualization Components...")
-        visualizer = InsectVisualizer(output_dir=organizer.get_simulation_path())
-        case_visualizer = InsectCaseVisualizer()
-        neural_visualizer = NeuralStructureVisualizer()
         brain_visualizer = BrainActivityVisualizer()
-        behavior_visualizer = BehaviorPatternVisualizer()
-        swarm_visualizer = SwarmBehaviorVisualizer()
-        case_transition_visualizer = CaseTransitionVisualizer()
-        case_effectiveness_visualizer = CaseEffectivenessVisualizer()
-        
+
         # Initialize loggers with organized output paths
         simulation_logger = InsectSimulationLogger(output_dir=organizer.get_logs_path())
         case_logger = CasePerformanceLogger(output_dir=organizer.get_logs_path())
         behavior_logger = BehavioralLogger(output_dir=organizer.get_logs_path())
-        
-        # Initialize animation creators
-        animation_creator = InsectAnimationCreator()
-        swarm_animation_creator = SwarmAnimationCreator()
         
         # Initialize comprehensive visualizer
         comprehensive_visualizer = ComprehensiveVisualizer(organizer.get_simulation_path())
@@ -201,6 +169,11 @@ def run_comprehensive_simulation():
         simulation_steps = 100
         insects = [honeybee, ant, fruit_fly]
         insect_names = ["Honeybee", "Ant", "Fruit_Fly"]
+        # Each individual plot needs the history of the named insect alone.
+        visualizers = {
+            name: (InsectCaseVisualizer(), BehaviorPatternVisualizer(), NeuralStructureVisualizer())
+            for name in insect_names
+        }
         
         # Track simulation data
         simulation_data = {
@@ -219,7 +192,9 @@ def run_comprehensive_simulation():
             if step % 10 == 0:  # Progress indicator every 10 steps
                 print(f"⏳ Simulation Progress: {step}/{simulation_steps} steps ({step/simulation_steps*100:.1f}%)")
                 
-            for i, (insect, name) in enumerate(zip(insects, insect_names)):
+            positions = {}
+            for insect, name in zip(insects, insect_names, strict=True):
+                case_visualizer, behavior_visualizer, neural_visualizer = visualizers[name]
                 # Generate sensory input
                 sensory_input = SensoryInput(
                     visual=np.random.randn(10),
@@ -244,8 +219,8 @@ def run_comprehensive_simulation():
                 # Get current state
                 current_case = insect.current_case
                 current_behavior = insect.behavioral_state
-                # Use a default position since insect models don't track position
-                current_position = [0.0, 0.0, 0.0]
+                current_position = insect.position.tolist()
+                positions[name] = current_position
                 
                 # Log simulation event
                 event_data = {
@@ -274,7 +249,7 @@ def run_comprehensive_simulation():
                 simulation_logger.log_event(insect, "simulation_step", event_data)
                 
                 # Track data for visualizers
-                case_visualizer.track_case_usage(insect, context)
+                case_visualizer.track_case_usage(insect, {**context, "confidence": selected_action.confidence})
                 behavior_visualizer.track_behavior(insect, event_data)
                 neural_visualizer.track_activity(insect, event_data)
                 
@@ -289,38 +264,12 @@ def run_comprehensive_simulation():
                         "pheromonal": sensory_input.pheromonal.tolist(),
                         "mechanosensory": sensory_input.mechanosensory.tolist()
                     },
-                    "processed_output": processed_data,
+                    "processed_output": {key: data.tolist() for key, data in processed_data.items()},
                     "neural_activity": {
-                        "mushroom_body": insect.neural_structure.get("mushroom_body", {}).activity.tolist() if hasattr(insect.neural_structure.get("mushroom_body", {}), 'activity') and isinstance(insect.neural_structure.get("mushroom_body", {}).activity, np.ndarray) else [],
-                        "central_complex": insect.neural_structure.get("central_complex", {}).activity.tolist() if hasattr(insect.neural_structure.get("central_complex", {}), 'activity') and isinstance(insect.neural_structure.get("central_complex", {}).activity, np.ndarray) else [],
-                        "antennal_lobe": insect.neural_structure.get("antennal_lobe", {}).activity.tolist() if hasattr(insect.neural_structure.get("antennal_lobe", {}), 'activity') and isinstance(insect.neural_structure.get("antennal_lobe", {}).activity, np.ndarray) else []
+                        key: data.tolist() for key, data in insect.get_neural_activity().items()
                     }
                 }
                 organizer.save_data(raw_data, "raw_simulation", f"raw_data_{name.lower()}_step_{step:03d}.json")
-                
-                # Save simulation event using organizer
-                organizer.save_simulation_event(event_data, f"event_{name.lower()}_step_{step:03d}.json")
-                
-                # Save environment states
-                environment_state = {
-                    "step": step,
-                    "timestamp": time.time(),
-                    "insect_positions": {
-                        name: current_position
-                    },
-                    "environment_conditions": {
-                        "temperature": 25.0 + np.random.normal(0, 2),
-                        "humidity": 60.0 + np.random.normal(0, 10),
-                        "light_intensity": 1000.0 + np.random.normal(0, 200),
-                        "food_availability": np.random.uniform(0.1, 1.0)
-                    },
-                    "social_context": {
-                        "nearby_insects": len([ins for ins in insects if ins != insect]),
-                        "communication_signals": np.random.randint(0, 5),
-                        "colony_activity": np.random.uniform(0.3, 0.9)
-                    }
-                }
-                organizer.save_data(environment_state, "environment_states", f"environment_step_{step:03d}.json")
                 
                 # Save processed metrics
                 processed_metrics = {
@@ -328,34 +277,29 @@ def run_comprehensive_simulation():
                     "insect_id": name,
                     "timestamp": time.time(),
                     "performance_metrics": {
-                        "confidence": processed_data.get("confidence", 0.0),
+                        "confidence": selected_action.confidence,
                         "action_accuracy": np.random.uniform(0.6, 0.95),
                         "energy_efficiency": np.random.uniform(0.7, 0.98),
-                        "learning_rate": getattr(insect.neural_structure.get("mushroom_body", {}), "learning_rate", 0.01),
+                        "learning_rate": insect.mushroom_body.learning_rate,
                         "memory_utilization": np.random.uniform(0.2, 0.8)
                     },
                     "behavioral_metrics": {
                         "behavior_duration": 1.0,
-                        "behavior_success": processed_data.get("confidence", 0.0) > 0.5,
+                        "behavior_success": selected_action.confidence > 0.5,
                         "energy_cost": 0.01,
                         "information_gain": np.random.uniform(0.1, 0.5)
                     },
                     "case_metrics": {
                         "case_type": current_case.value,
-                        "case_effectiveness": processed_data.get("confidence", 0.0),
+                        "case_effectiveness": selected_action.confidence,
                         "case_transitions": insect.performance_metrics.get("case_transformations", 0),
                         "case_appropriateness": np.random.uniform(0.6, 0.9)
                     }
                 }
                 organizer.save_data(processed_metrics, "processed_metrics", f"metrics_{name.lower()}_step_{step:03d}.json")
                 
-                # Log case performance
-                case_metrics = {
-                    "case": current_case.value,
-                    "performance": processed_data.get("confidence", 0.0),
-                    "total_actions": insect.performance_metrics.get("total_actions", 0),
-                    "success_rate": 0.8 if processed_data.get("confidence", 0.0) > 0.5 else 0.3
-                }
+                # The logger averages numeric metrics. Keep lifetime counters in the event context.
+                case_metrics = {"performance": selected_action.confidence}
                 case_logger.log_case_metrics(current_case, case_metrics, event_data, 1.0)
                 
                 # Also save to case performance logs directory for completeness
@@ -388,7 +332,7 @@ def run_comprehensive_simulation():
                 behavior_data = {
                     "behavior_type": current_behavior.value,
                     "duration": 1.0,
-                    "success": processed_data.get("confidence", 0.0) > 0.5,
+                    "success": selected_action.confidence > 0.5,
                     "energy_cost": 0.01
                 }
                 
@@ -431,7 +375,7 @@ def run_comprehensive_simulation():
                     "energy_cost": behavior_data["energy_cost"],
                     "context": event_data,
                     "performance_metrics": {
-                        "confidence": processed_data.get("confidence", 0.0),
+                        "confidence": selected_action.confidence,
                         "action_accuracy": np.random.uniform(0.6, 0.95),
                         "efficiency": np.random.uniform(0.7, 0.98)
                     }
@@ -440,16 +384,11 @@ def run_comprehensive_simulation():
                 
                 # Save simulation event data to logs
                 simulation_event_data = {
-                    "step": step,
-                    "insect_id": name,
-                    "timestamp": time.time(),
+                    **event_data,
                     "event_type": "simulation_step",
-                    "case": current_case.value,
-                    "behavioral_state": current_behavior.value,
-                    "position": current_position,
                     "performance": {
-                        "confidence": processed_data.get("confidence", 0.0),
-                        "action": processed_data.get("action", "unknown"),
+                        "confidence": selected_action.confidence,
+                        "action": selected_action.action_type,
                         "total_actions": insect.performance_metrics.get("total_actions", 0)
                     },
                     "context": event_data,
@@ -460,9 +399,6 @@ def run_comprehensive_simulation():
                     }
                 }
                 organizer.save_simulation_event(simulation_event_data, f"event_{name.lower()}_step_{step:03d}.json")
-                
-                # Update performance metrics
-                insect.performance_metrics["total_actions"] += 1
                 
                 # Occasionally trigger case transformations for more dynamic behavior
                 if step % 20 == 0 and step > 0:  # Every 20 steps
@@ -478,139 +414,44 @@ def run_comprehensive_simulation():
                 if step % 25 == 0 and step > 0:
                     print(f"  Generating visualizations for {name} at step {step}...")
                     
-                    # Create comprehensive dashboard
-                    fig, axes = plt.subplots(2, 3, figsize=(18, 12))
-                    fig.suptitle(f'{name} Simulation Dashboard - Step {step}', fontsize=16)
-                    
-                    # Case transitions
-                    try:
-                        case_fig = case_visualizer.visualize_case_distribution()
-                        # Extract the plot from the figure and add to dashboard
-                        case_ax = case_fig.axes[0]
-                        case_ax.figure = fig
-                        case_ax.set_position(axes[0, 0].get_position())
-                        axes[0, 0].remove()
-                        fig.add_axes(case_ax)
-                        case_ax.set_title('Case Distribution')
-                        plt.close(case_fig)
-                    except Exception as e:
-                        axes[0, 0].text(0.5, 0.5, f'Case visualization error: {e}', ha='center', va='center', transform=axes[0, 0].transAxes)
-                        axes[0, 0].set_title('Case Distribution')
-                    
-                    # Behavioral patterns
-                    try:
-                        behavior_fig = behavior_visualizer.visualize_behavior_timeline()
-                        behavior_ax = behavior_fig.axes[0]
-                        behavior_ax.figure = fig
-                        behavior_ax.set_position(axes[0, 1].get_position())
-                        axes[0, 1].remove()
-                        fig.add_axes(behavior_ax)
-                        behavior_ax.set_title('Behavior Timeline')
-                        plt.close(behavior_fig)
-                    except Exception as e:
-                        axes[0, 1].text(0.5, 0.5, f'Behavior visualization error: {e}', ha='center', va='center', transform=axes[0, 1].transAxes)
-                        axes[0, 1].set_title('Behavior Timeline')
-                    
-                    # Neural activity
-                    try:
-                        # Use the actual neural structure from the insect model
-                        neural_fig = neural_visualizer.visualize_structure_activity(insect.neural_structure)
-                        neural_ax = neural_fig.axes[0]
-                        neural_ax.figure = fig
-                        neural_ax.set_position(axes[0, 2].get_position())
-                        axes[0, 2].remove()
-                        fig.add_axes(neural_ax)
-                        neural_ax.set_title('Neural Activity')
-                        plt.close(neural_fig)
-                    except Exception as e:
-                        axes[0, 2].text(0.5, 0.5, f'Neural visualization error: {e}', ha='center', va='center', transform=axes[0, 2].transAxes)
-                        axes[0, 2].set_title('Neural Activity')
-                    
-                    # Brain activity
-                    try:
-                        brain_fig = brain_visualizer.visualize_brain_activity(insect)
-                        brain_ax = brain_fig.axes[0]
-                        brain_ax.figure = fig
-                        brain_ax.set_position(axes[1, 0].get_position())
-                        axes[1, 0].remove()
-                        fig.add_axes(brain_ax)
-                        brain_ax.set_title('Brain Activity')
-                        plt.close(brain_fig)
-                    except Exception as e:
-                        axes[1, 0].text(0.5, 0.5, f'Brain visualization error: {e}', ha='center', va='center', transform=axes[1, 0].transAxes)
-                        axes[1, 0].set_title('Brain Activity')
-                    
-                    # Case relevance
-                    try:
-                        context = {"step": step, "insect_id": name, "confidence": processed_data.get("confidence", 0.0)}
-                        relevance_fig = case_visualizer.visualize_case_effectiveness(insect, context)
-                        relevance_ax = relevance_fig.axes[0]
-                        relevance_ax.figure = fig
-                        relevance_ax.set_position(axes[1, 1].get_position())
-                        axes[1, 1].remove()
-                        fig.add_axes(relevance_ax)
-                        relevance_ax.set_title('Case Effectiveness')
-                        plt.close(relevance_fig)
-                    except Exception as e:
-                        axes[1, 1].text(0.5, 0.5, f'Case relevance error: {e}', ha='center', va='center', transform=axes[1, 1].transAxes)
-                        axes[1, 1].set_title('Case Effectiveness')
-                    
-                    # Behavior timeline
-                    try:
-                        timeline_fig = behavior_visualizer.visualize_behavior_performance()
-                        timeline_ax = timeline_fig.axes[0]
-                        timeline_ax.figure = fig
-                        timeline_ax.set_position(axes[1, 2].get_position())
-                        axes[1, 2].remove()
-                        fig.add_axes(timeline_ax)
-                        timeline_ax.set_title('Behavior Performance')
-                        plt.close(timeline_fig)
-                    except Exception as e:
-                        axes[1, 2].text(0.5, 0.5, f'Timeline error: {e}', ha='center', va='center', transform=axes[1, 2].transAxes)
-                        axes[1, 2].set_title('Behavior Performance')
-                    
-                    # Save dashboard
-                    dashboard_filename = f"{name.lower()}_dashboard_step_{step:03d}.png"
-                    dashboard_path = organizer.save_visualization(fig, dashboard_filename, "individual_insects")
+                    dashboard_path = _save_dashboard(
+                        organizer, step, name, insect, case_visualizer, behavior_visualizer
+                    )
                     simulation_data["visualizations"].append(dashboard_path)
-                    plt.close(fig)
-                    
+
                     # Create individual plots
                     plots = [
                         (case_visualizer.visualize_case_distribution, f"{name.lower()}_case_distribution_step_{step:03d}.png"),
                         (behavior_visualizer.visualize_behavior_timeline, f"{name.lower()}_behavior_timeline_step_{step:03d}.png"),
-                        (lambda ins=insect: neural_visualizer.visualize_structure_activity(ins.neural_structure), f"{name.lower()}_neural_activity_step_{step:03d}.png"),
+                        (lambda ins=insect: neural_visualizer.visualize_structure_activity(ins.optic_lobe), f"{name.lower()}_neural_activity_step_{step:03d}.png"),
                         (lambda ins=insect: brain_visualizer.visualize_brain_activity(ins), f"{name.lower()}_brain_activity_step_{step:03d}.png"),
                         (lambda ins=insect, st=step: case_visualizer.visualize_case_effectiveness(ins, {"step": st}), f"{name.lower()}_case_effectiveness_step_{step:03d}.png"),
                         (behavior_visualizer.visualize_behavior_performance, f"{name.lower()}_behavior_performance_step_{step:03d}.png")
                     ]
                     
                     for plot_func, filename in plots:
+                        fig = None
                         try:
                             fig = plot_func()
                             fig.suptitle(f'{name} - {filename.replace("_", " ").replace(".png", "")}')
-                            organizer.save_visualization(fig, filename, "individual_insects")
-                            plt.close(fig)
+                            path = organizer.save_visualization(fig, filename, "individual_insects")
+                            simulation_data["visualizations"].append(path)
                         except Exception as e:
                             print(f"    Warning: Could not generate {filename}: {e}")
-        
+                        finally:
+                            if fig is not None:
+                                plt.close(fig)
+
+            _save_environment(organizer, step, positions)
+
         # Calculate simulation duration
         simulation_duration = time.time() - start_time
         
         print(f"\n✅ Simulation completed in {simulation_duration:.2f} seconds")
         print("\n📊 Generating comprehensive analysis and reports...")
         
-        # Analyze case transitions
-        case_transitions = {}
         behavioral_states = {}
-        
         for event in simulation_data["events"]:
-            # Track case transitions
-            case = event["case"]
-            if case not in case_transitions:
-                case_transitions[case] = 0
-            case_transitions[case] += 1
-            
             # Track behavioral states
             behavior = event["behavioral_state"]
             if behavior not in behavioral_states:
@@ -621,38 +462,24 @@ def run_comprehensive_simulation():
         confidences = [event["processed_data"]["confidence"] for event in simulation_data["events"]]
         average_confidence = np.mean(confidences) if confidences else 0.0
         
-        # Create summary data
+        # The organizer adds simulation_info, directory_structure and the summary_data wrapper.
         summary_data = {
-            "simulation_info": {
-                "name": "comprehensive_insect_simulation",
-                "timestamp": datetime.now().strftime("%Y%m%d_%H%M%S"),
-                "start_time": datetime.fromtimestamp(start_time).isoformat(),
-                "directory": organizer.get_simulation_path()
+            "simulation_steps": simulation_steps,
+            "total_insects": len(insects),
+            "total_events": len(simulation_data["events"]),
+            "total_visualizations": len(simulation_data["visualizations"]),
+            "insect_types": insect_names,
+            "simulation_duration": simulation_duration,
+            **summarize_cases(simulation_data["events"]),
+            "behavioral_states": behavioral_states,
+            "performance_metrics": {
+                "average_confidence": average_confidence,
+                "max_confidence": max(confidences) if confidences else 0.0,
+                "min_confidence": min(confidences) if confidences else 0.0,
+                "confidence_std": np.std(confidences) if confidences else 0.0,
             },
-            "directory_structure": {
-                "logs": "Simulation events, case performance, and behavioral data",
-                "visualizations": "All generated plots and charts",
-                "data": "Raw and processed simulation data",
-                "reports": "Analysis reports and summaries"
-            },
-            "summary_data": {
-                "simulation_steps": simulation_steps,
-                "total_insects": len(insects),
-                "total_events": len(simulation_data["events"]),
-                "total_visualizations": len(simulation_data["visualizations"]),
-                "insect_types": insect_names,
-                "simulation_duration": simulation_duration,
-                "case_transitions": case_transitions,
-                "behavioral_states": behavioral_states,
-                "performance_metrics": {
-                    "average_confidence": average_confidence,
-                    "max_confidence": max(confidences) if confidences else 0.0,
-                    "min_confidence": min(confidences) if confidences else 0.0,
-                    "confidence_std": np.std(confidences) if confidences else 0.0
-                }
-            }
         }
-        
+
         # Save summary data
         organizer.create_simulation_summary(summary_data)
         
@@ -677,17 +504,6 @@ def run_comprehensive_simulation():
         analyzer = SimulationEffectivenessAnalyzer(organizer.get_simulation_path())
         assessment_report = analyzer.generate_comprehensive_report()
         
-        # Fix JSON serialization issues
-        def fix_json_keys(obj):
-            if isinstance(obj, dict):
-                return {str(k): fix_json_keys(v) for k, v in obj.items()}
-            elif isinstance(obj, list):
-                return [fix_json_keys(item) for item in obj]
-            else:
-                return obj
-        
-        # Fix the assessment report
-        assessment_report = fix_json_keys(assessment_report)
         analyzer.save_assessment_report(assessment_report, "simulation_effectiveness_assessment.json")
         
         # Clean up scattered output directories
@@ -738,9 +554,9 @@ def run_comprehensive_simulation():
         print(f"📝 Terminal Log: {logger.log_file_path}")
         print(f"📊 Total Events Logged: {len(simulation_data['events'])}")
         print(f"🎨 Visualizations Generated: {len(simulation_data['visualizations'])}")
-        print(f"🔄 Case Transitions Observed: {len(case_transitions)}")
+        print(f"🔄 Case Transitions Observed: {sum(summary_data['case_transitions'].values())}")
         print(f"🐛 Behavioral States: {len(behavioral_states)}")
-        print(f"📈 Average Confidence: {summary_data['summary_data']['performance_metrics']['average_confidence']:.3f}")
+        print(f"📈 Average Confidence: {summary_data['performance_metrics']['average_confidence']:.3f}")
         print(f"⏱️  Simulation Duration: {simulation_duration:.2f} seconds")
         try:
             print(f"🏆 Assessment Score: {assessment_report['overall_assessment']['score']}/100")

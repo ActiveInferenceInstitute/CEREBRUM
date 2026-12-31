@@ -9,12 +9,86 @@ import glob
 import json
 import os
 from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
+from enum import Enum
 from typing import Any, Dict, Optional
 
 import numpy as np
 
 from src.utils.path_utils import get_output_dir
+
+
+def normalized_insect_events(events: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Expose the same labels, step and action confidence for live and logged events."""
+    normalized = []
+    for event in events:
+        updates = {}
+        for field in ("case", "behavioral_state"):
+            value = event.get(field)
+            if isinstance(value, Enum):
+                updates[field] = value.value
+
+        # The logger wraps either a full simulation step or the individual action's
+        # context. Keep explicit event fields (including zero) and caller data intact.
+        context = event.get("context")
+        if isinstance(context, Mapping):
+            if "step" not in event and "step" in context:
+                updates["step"] = context["step"]
+            processed = event.get("processed_data", {})
+            if isinstance(processed, Mapping) and "confidence" not in processed:
+                for source in (context.get("processed_data"), context):
+                    if isinstance(source, Mapping) and "confidence" in source:
+                        updates["processed_data"] = {**processed, "confidence": source["confidence"]}
+                        break
+        normalized.append({**event, **updates} if updates else event)
+    return normalized
+
+
+def iter_insect_transitions(events: Iterable[Mapping[str, Any]], field: str = "case"):
+    """Yield the previous value and event for each change within an identified insect."""
+    previous = {}
+    for event in events:
+        insect_id = event.get("insect_id")
+        current = event.get(field)
+        if insect_id is None or current is None:
+            continue
+        if insect_id in previous and previous[insect_id] != current:
+            yield previous[insect_id], event
+        previous[insect_id] = current
+
+
+def count_insect_transitions(
+    events: Iterable[Mapping[str, Any]], field: str = "case"
+) -> Counter:
+    """Count the observed changes for a case or behavioral state in event order."""
+    return Counter((old, event[field]) for old, event in iter_insect_transitions(events, field))
+
+
+def summarize_cases(events: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
+    """Keep case frequencies distinct from changes between successive observations."""
+    events = normalized_insect_events(events)
+    transitions = count_insect_transitions(events)
+    return {
+        "case_usage": dict(Counter(event.get("case", "unknown") for event in events)),
+        "case_transitions": {f"{a}->{b}": n for (a, b), n in transitions.items()},
+    }
+
+
+def _json_safe_report(value: Any) -> Any:
+    """Rewrite non-string mapping keys so a report with tuple transitions serializes."""
+    if isinstance(value, Mapping):
+        safe = {}
+        for key, item in value.items():
+            if isinstance(key, tuple):
+                key = "->".join(str(part) for part in key)
+            elif not isinstance(key, str):
+                key = str(key)
+            safe[key] = _json_safe_report(item)
+        return safe
+    if isinstance(value, (list, tuple)):
+        return [_json_safe_report(item) for item in value]
+    return value
 
 
 class SimulationEffectivenessAnalyzer:
@@ -30,6 +104,14 @@ class SimulationEffectivenessAnalyzer:
             output_dir: Directory containing simulation outputs
         """
         self.output_dir = output_dir or get_output_dir()
+        # The organized examples keep their loggers under logs/. Older runs
+        # place the same logger directories directly in the output folder.
+        logs = os.path.join(self.output_dir, "logs")
+        organized = os.path.isdir(os.path.join(logs, "insect_simulation_logs"))
+        self.logs_dir = logs if organized else self.output_dir
+        self.events_file = os.path.join(
+            self.logs_dir, "insect_simulation_logs", "simulation_events.json"
+        )
         self.assessment_results = {}
         
     def analyze_simulation_data_quality(self) -> Dict[str, Any]:
@@ -49,15 +131,14 @@ class SimulationEffectivenessAnalyzer:
         }
         
         # Check for required files and directories
-        required_structure = [
-            "insect_simulation_logs",
-            "case_performance_logs", 
-            "behavioral_logs",
-            "insect_visualizations"
-        ]
-        
-        for structure in required_structure:
-            path = os.path.join(self.output_dir, structure)
+        required_structure = {
+            name: os.path.join(self.logs_dir, name)
+            for name in ("insect_simulation_logs", "case_performance_logs", "behavioral_logs")
+        }
+        viz_dir = "visualizations" if self.logs_dir != self.output_dir else "insect_visualizations"
+        required_structure["insect_visualizations"] = os.path.join(self.output_dir, viz_dir)
+
+        for structure, path in required_structure.items():
             if os.path.exists(path):
                 quality_metrics["data_completeness"][structure] = "present"
             else:
@@ -69,10 +150,9 @@ class SimulationEffectivenessAnalyzer:
         )
 
         # Analyze simulation events
-        events_file = os.path.join(self.output_dir, "insect_simulation_logs", "simulation_events.json")
-        if os.path.exists(events_file):
+        if os.path.exists(self.events_file):
             try:
-                with open(events_file) as f:
+                with open(self.events_file) as f:
                     events_data = [json.loads(line) for line in f]
                 
                 quality_metrics["data_richness"]["total_events"] = len(events_data)
@@ -100,7 +180,7 @@ class SimulationEffectivenessAnalyzer:
         
         # Analyze case performance data (match any dated report file rather than a
         # hard-coded timestamp, which breaks reproducibility across runs)
-        case_perf_dir = os.path.join(self.output_dir, "case_performance_logs")
+        case_perf_dir = os.path.join(self.logs_dir, "case_performance_logs")
         case_files = sorted(glob.glob(os.path.join(case_perf_dir, "case_report_*.json")))
         if case_files:
             try:
@@ -149,16 +229,17 @@ class SimulationEffectivenessAnalyzer:
             "issues": []
         }
         
-        events_file = os.path.join(self.output_dir, "insect_simulation_logs", "simulation_events.json")
-        if not os.path.exists(events_file):
+        if not os.path.exists(self.events_file):
             behavioral_analysis["issues"].append("No simulation events found")
             return behavioral_analysis
         
         try:
-            with open(events_file) as f:
+            with open(self.events_file) as f:
                 events_data = [json.loads(line) for line in f]
             
             # Analyze state transitions
+            # Count every consecutive same-insect pair, including self-transitions,
+            # so stationary interleaved insects do not look like state changes (#90).
             state_transitions = []
             for current_event, next_event in self._consecutive_events_per_insect(events_data):
                 current_state = current_event.get("behavioral_state", "unknown")
@@ -199,34 +280,25 @@ class SimulationEffectivenessAnalyzer:
             "issues": []
         }
         
-        events_file = os.path.join(self.output_dir, "insect_simulation_logs", "simulation_events.json")
-        if not os.path.exists(events_file):
+        if not os.path.exists(self.events_file):
             case_analysis["issues"].append("No simulation events found")
             return case_analysis
         
         try:
-            with open(events_file) as f:
+            with open(self.events_file) as f:
                 events_data = [json.loads(line) for line in f]
             
-            # Analyze case usage
-            all_cases = [e.get("case", "unknown") for e in events_data]
-            case_analysis["case_usage"]["total_cases"] = len(all_cases)
-            case_analysis["case_usage"]["unique_cases"] = len(set(all_cases))
-            case_analysis["case_usage"]["case_distribution"] = dict(Counter(all_cases))
-            
-            # Analyze case transitions
-            case_transitions = []
-            for current_event, next_event in self._consecutive_events_per_insect(events_data):
-                current_case = current_event.get("case", "unknown")
-                next_case = next_event.get("case", "unknown")
-                if current_case != next_case:
-                    case_transitions.append((current_case, next_case))
-            
-            case_analysis["case_transitions"]["total_transitions"] = len(case_transitions)
-            case_analysis["case_transitions"]["transition_types"] = dict(Counter(case_transitions))
+            # Case transitions pair successive observations of the same insect.
+            summary = summarize_cases(events_data)
+            case_analysis["case_usage"]["total_cases"] = len(events_data)
+            case_analysis["case_usage"]["unique_cases"] = len(summary["case_usage"])
+            case_analysis["case_usage"]["case_distribution"] = summary["case_usage"]
+            transitions = summary["case_transitions"]
+            case_analysis["case_transitions"]["total_transitions"] = sum(transitions.values())
+            case_analysis["case_transitions"]["transition_types"] = transitions
             
             # Check for case effectiveness issues
-            if len(set(all_cases)) == 1:
+            if not transitions:
                 case_analysis["issues"].append("No case transitions observed")
                 case_analysis["effectiveness_metrics"]["warning"] = "Static case usage"
             else:
@@ -369,7 +441,7 @@ class SimulationEffectivenessAnalyzer:
         report_path = os.path.join(self.output_dir, filename)
         os.makedirs(self.output_dir, exist_ok=True)
         with open(report_path, 'w', encoding="utf-8") as f:
-            json.dump(report, f, indent=2, default=str)
+            json.dump(_json_safe_report(report), f, indent=2, default=str)
         
         print(f"Assessment report saved to: {report_path}")
         return report_path
@@ -438,4 +510,4 @@ def run_comprehensive_assessment():
 
 
 if __name__ == "__main__":
-    run_comprehensive_assessment() 
+    run_comprehensive_assessment()

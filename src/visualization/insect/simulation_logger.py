@@ -11,6 +11,7 @@ import logging
 import os
 import time
 from collections import defaultdict, deque
+from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
@@ -23,7 +24,7 @@ from src.utils.path_utils import get_output_dir
 
 
 class CaseEncoder(json.JSONEncoder):
-    """Custom JSON encoder for Case enums."""
+    """Serialize model enums and NumPy observations in logs and exports."""
     def default(self, obj):
         if isinstance(obj, Enum):
             return obj.value
@@ -111,19 +112,21 @@ class InsectSimulationLogger:
         Args:
             insect: The insect model
             event_type: Type of event
-            context: Context information
+            context: Context information, optionally overriding the model ID with insect_id
             metadata: Additional metadata
         """
+        # Keep the raw record and later exports in sync when callers reuse buffers.
+        context = deepcopy(context)
         event = SimulationEvent(
             timestamp=time.time(),
             event_type=event_type,
-            insect_id=getattr(insect, 'species', 'unknown'),
+            insect_id=context.get('insect_id', insect.id),
             case=insect.current_case,
             behavioral_state=insect.behavioral_state,
             position=getattr(insect, 'position', [0.0, 0.0, 0.0]).tolist() if hasattr(insect, 'position') else [0.0, 0.0, 0.0],
             performance=insect.get_performance_summary(),
             context=context,
-            metadata=metadata or {}
+            metadata=deepcopy(metadata) if metadata is not None else {},
         )
         
         self.events.append(event)
@@ -151,7 +154,7 @@ class InsectSimulationLogger:
             case=insect.current_case,
             timestamp=time.time(),
             performance_metrics=insect.get_performance_summary(),
-            context_factors=context,
+            context_factors=deepcopy(context),
             success_rate=success_rate,
             energy_efficiency=energy_efficiency,
             information_gain=information_gain
@@ -178,7 +181,7 @@ class InsectSimulationLogger:
         """
         pattern = {
             'timestamp': time.time(),
-            'insect_id': getattr(insect, 'species', 'unknown'),
+            'insect_id': insect.id,
             'case': insect.current_case.value,
             'behavioral_state': insect.behavioral_state.value,
             'behavior_type': behavior_type,
@@ -204,7 +207,7 @@ class InsectSimulationLogger:
         """
         stats_entry = {
             'timestamp': time.time(),
-            'statistics': statistics
+            'statistics': deepcopy(statistics)
         }
         
         self.simulation_statistics['overall'].append(stats_entry)
@@ -242,14 +245,13 @@ class InsectSimulationLogger:
                 'success_rate': record.success_rate,
                 'energy_efficiency': record.energy_efficiency,
                 'information_gain': record.information_gain,
-                'context_factors': json.dumps(record.context_factors)
+                'context_factors': json.dumps(record.context_factors, cls=CaseEncoder)
             }
             
             # Write to CSV
-            file_exists = os.path.exists(self.case_log_file)
             with open(self.case_log_file, 'a', newline='') as f:
                 writer = csv.DictWriter(f, fieldnames=row.keys())
-                if not file_exists:
+                if f.tell() == 0:  # Initialization creates an empty file.
                     writer.writeheader()
                 writer.writerow(row)
         except Exception as e:
@@ -274,10 +276,9 @@ class InsectSimulationLogger:
             }
             
             # Write to CSV
-            file_exists = os.path.exists(self.behavior_log_file)
             with open(self.behavior_log_file, 'a', newline='') as f:
                 writer = csv.DictWriter(f, fieldnames=row.keys())
-                if not file_exists:
+                if f.tell() == 0:  # Initialization creates an empty file.
                     writer.writeheader()
                 writer.writerow(row)
         except Exception as e:
@@ -287,7 +288,7 @@ class InsectSimulationLogger:
         """Write statistics to JSON file."""
         try:
             with open(self.statistics_file, 'a') as f:
-                f.write(json.dumps(stats_entry) + '\n')
+                f.write(json.dumps(stats_entry, cls=CaseEncoder) + '\n')
         except Exception as e:
             logger.error(f"Error writing statistics to file: {e}")
     
@@ -392,9 +393,9 @@ class InsectSimulationLogger:
                         event.case.value,
                         event.behavioral_state.value,
                         event.event_type,
-                        json.dumps(event.performance),
-                        json.dumps(event.context),
-                        json.dumps(event.metadata)
+                        json.dumps(event.performance, cls=CaseEncoder),
+                        json.dumps(event.context, cls=CaseEncoder),
+                        json.dumps(event.metadata, cls=CaseEncoder)
                     ])
         
         logger.info(f"Exported simulation data to {export_file}")
@@ -433,6 +434,8 @@ class CasePerformanceLogger:
             context: Context information
             duration: Duration of case usage
         """
+        metrics = deepcopy(metrics)
+        context = deepcopy(context)
         entry = {
             'timestamp': time.time(),
             'case': case.value,
@@ -645,9 +648,11 @@ class BehavioralLogger:
             context_sequence: Corresponding context for each behavior
             duration: Total duration of sequence
         """
+        behavior_sequence = deepcopy(behavior_sequence)
+        context_sequence = deepcopy(context_sequence)
         entry = {
             'timestamp': time.time(),
-            'insect_id': getattr(insect, 'species', 'unknown'),
+            'insect_id': insect.id,
             'case': insect.current_case.value,
             'behavior_sequence': behavior_sequence,
             'context_sequence': context_sequence,
@@ -663,7 +668,7 @@ class BehavioralLogger:
             transition = f"{behavior_sequence[i]}->{behavior_sequence[i+1]}"
             self.behavior_transitions[transition].append({
                 'timestamp': time.time(),
-                'insect_id': getattr(insect, 'species', 'unknown'),
+                'insect_id': insect.id,
                 'case': insect.current_case.value,
                 'context': context_sequence[i] if i < len(context_sequence) else {}
             })
@@ -682,7 +687,7 @@ class BehavioralLogger:
         entry = {
             'timestamp': time.time(),
             'behavior_type': behavior_type,
-            'context': context,
+            'context': deepcopy(context),
             'success': success,
             'duration': duration
         }
@@ -757,9 +762,14 @@ class BehavioralLogger:
                             # Ensure both arrays are numeric
                             values_array = np.array(values, dtype=float)
                             success_array = np.array([float(entry['success']) for entry in entries], dtype=float)
-                            correlation = np.corrcoef(values_array, success_array)[0, 1]
-                            if np.isnan(correlation):
+                            # Constant factors and uniform outcomes have no
+                            # defined correlation. Keep the existing fallback.
+                            if np.ptp(values_array) == 0 or np.ptp(success_array) == 0:
                                 correlation = 0.0
+                            else:
+                                correlation = np.corrcoef(values_array, success_array)[0, 1]
+                                if np.isnan(correlation):
+                                    correlation = 0.0
                         except (ValueError, TypeError, np.linalg.LinAlgError):
                             correlation = 0.0
                     else:
@@ -828,4 +838,4 @@ class BehavioralLogger:
                     ])
         
         logger.info(f"Exported behavioral report to {export_file}")
-        return export_file 
+        return export_file

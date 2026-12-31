@@ -251,6 +251,19 @@ class TestCaseUpdates:
         assert result["status"] == "success"
         assert result["operation"] == "train"
 
+    def test_instrumental_training_forwards_categorical_loss(self):
+        model = NeuralNetworkModel(input_dim=2, output_dim=3, hidden_dims=[2])
+        model.case = Case.INSTRUMENTAL
+        # Uniform predictions make the expected loss independent of initialization.
+        result = model.update({
+            "operation": "train",
+            "inputs": np.zeros((3, 2)),
+            "targets": np.eye(3),
+            "epochs": 1,
+            "loss_function": "categorical_crossentropy",
+        })
+        assert result["training_result"]["final_loss"] == pytest.approx(np.log(3))
+
     def test_update_instrumental_unknown_op(self, nn):
         result = nn._update_instrumental({"operation": "fly"})
         assert result["status"] == "error"

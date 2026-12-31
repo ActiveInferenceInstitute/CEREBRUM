@@ -28,8 +28,10 @@ try:
 except ImportError:
     nx = None
 import os
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Any, Dict
+
+from src.analysis.simulation_assessment import count_insect_transitions, normalized_insect_events
 
 # Deterministic seed for the illustrative (synthetic) demo plots so repeated
 # runs produce identical output and are reproducible.
@@ -70,6 +72,38 @@ class ComprehensiveVisualizer:
             except Exception:
                 pass
         
+    @staticmethod
+    def draw_insect_dashboard(axes, insect, case_visualizer, behavior_visualizer):
+        """Draw one insect's observations directly on the six caller-owned axes."""
+        cases = Counter(entry["case"].value for entry in case_visualizer.observations_for(insect))
+        behaviors = [
+            entry for entry in behavior_visualizer.behavior_history if entry["insect_id"] == insect.id
+        ]
+        axes[0, 0].bar(list(cases), list(cases.values()))
+        axes[0, 0].set(title="Case Distribution", ylabel="Observations")
+
+        steps = [entry["step"] for entry in behaviors]
+        states = [entry["behavioral_state"].value for entry in behaviors]
+        axes[0, 1].step(steps, states, where="post", marker=".")
+        axes[0, 1].set(title="Behavior Timeline", xlabel="Simulation step")
+
+        activity = insect.get_neural_activity()
+        if "optic_lobe" in activity:
+            axes[0, 2].plot(activity["optic_lobe"].ravel())
+        axes[0, 2].set(title="Neural Activity", xlabel="Optic lobe neuron", ylabel="Activity")
+        for name, values in activity.items():
+            axes[1, 0].plot(values.ravel(), label=name)
+        axes[1, 0].set(title="Brain Activity", xlabel="Neuron", ylabel="Activity")
+        if activity:
+            axes[1, 0].legend(fontsize="small")
+
+        case_visualizer.draw_case_effectiveness(axes[1, 1], insect)
+        by_state = defaultdict(list)
+        for entry in behaviors:
+            by_state[entry["behavioral_state"].value].append(entry["confidence"])
+        axes[1, 2].bar(list(by_state), [np.mean(values) for values in by_state.values()])
+        axes[1, 2].set(title="Behavior Performance", ylabel="Mean action confidence")
+
     def generate_all_visualizations(self, simulation_data: Dict[str, Any]):
         """Generate all comprehensive visualizations."""
         print("🎨 Generating comprehensive neural activity visualizations...")
@@ -197,28 +231,16 @@ class ComprehensiveVisualizer:
         # 1. Case Transition Network
         fig, ax = plt.subplots(figsize=(12, 10))
         
-        # Create case transition graph
+        # Keep stationary cases as isolated nodes. A lack of observed changes
+        # must also produce a zero matrix below.
+        events = normalized_insect_events(simulation_data["events"])
+        cohort = len({event.get("insect_id") for event in events}) > 1
+        case_counts = Counter(event["case"] for event in events)
+        case_transitions = count_insect_transitions(events)
         G = nx.DiGraph()
-        
-        # Extract case transitions from simulation data
-        case_transitions = defaultdict(int)
-        for i in range(len(simulation_data["events"]) - 1):
-            current_case = simulation_data["events"][i]["case"]
-            next_case = simulation_data["events"][i + 1]["case"]
-            if current_case != next_case:
-                transition = (current_case, next_case)
-                case_transitions[transition] += 1
-        
-        # Add nodes and edges to graph
+        G.add_nodes_from(case_counts)
         for (from_case, to_case), weight in case_transitions.items():
             G.add_edge(from_case, to_case, weight=weight)
-        
-        if not G.edges():
-            # Add synthetic transitions if none exist
-            cases = ['ACCUSATIVE', 'DATIVE', 'GENITIVE', 'INSTRUMENTAL', 'LOCATIVE']
-            for i in range(len(cases) - 1):
-                G.add_edge(cases[i], cases[i + 1], weight=np.random.randint(1, 10))
-            G.add_edge(cases[-1], cases[0], weight=np.random.randint(1, 10))
         
         # Draw the network
         pos = nx.spring_layout(G, k=3, iterations=50)
@@ -228,9 +250,12 @@ class ComprehensiveVisualizer:
         
         # Add edge weights
         edge_labels = nx.get_edge_attributes(G, 'weight')
-        nx.draw_networkx_edge_labels(G, pos, edge_labels=edge_labels, font_size=8)
+        nx.draw_networkx_edge_labels(G, pos, edge_labels=edge_labels, font_size=8, ax=ax)
+        if not case_transitions:
+            ax.text(0.5, 0.05, "No case transitions observed", ha="center", transform=ax.transAxes)
         
-        ax.set_title('Case Transition Network', fontsize=16, fontweight='bold')
+        title = "Cohort Case Transition Network" if cohort else "Case Transition Network"
+        ax.set_title(title, fontsize=16, fontweight='bold')
         ax.axis('off')
         
         plt.tight_layout()
@@ -240,34 +265,25 @@ class ComprehensiveVisualizer:
         
         # 2. Case Effectiveness Timeline
         fig, axes = plt.subplots(2, 2, figsize=(15, 10))
+        if cohort:
+            fig.suptitle("Cohort case observations")
         
         # Case usage over time
         case_usage = defaultdict(list)
-        steps = []
-        
-        for i, event in enumerate(simulation_data["events"]):
-            if i % 10 == 0:  # Sample every 10th event
-                case = event["case"]
-                confidence = event["processed_data"]["confidence"]
-                case_usage[case].append(confidence)
-                steps.append(i)
-        
-        for case, confidences in case_usage.items():
-            if confidences:
-                axes[0, 0].plot(steps[:len(confidences)], confidences, 
-                               label=case, linewidth=2, marker='o', markersize=4)
+        for i, event in enumerate(events):
+            case_usage[event["case"]].append((event.get("step", i), event["processed_data"]["confidence"]))
+        for case, observations in case_usage.items():
+            steps, confidences = zip(*observations)
+            axes[0, 0].scatter(steps, confidences, label=case, s=16)
         
         axes[0, 0].set_xlabel('Simulation Steps')
         axes[0, 0].set_ylabel('Confidence Score')
         axes[0, 0].set_title('Case Effectiveness Over Time')
-        axes[0, 0].legend()
+        if case_usage:
+            axes[0, 0].legend()
         axes[0, 0].grid(True, alpha=0.3)
         
         # Case distribution pie chart
-        case_counts = defaultdict(int)
-        for event in simulation_data["events"]:
-            case_counts[event["case"]] += 1
-        
         if case_counts:
             cases = list(case_counts.keys())
             counts = list(case_counts.values())
@@ -275,17 +291,12 @@ class ComprehensiveVisualizer:
             axes[0, 1].pie(counts, labels=cases, autopct='%1.1f%%', colors=colors)
             axes[0, 1].set_title('Case Usage Distribution')
         else:
-            # Synthetic data
-            cases = ['ACCUSATIVE', 'DATIVE', 'GENITIVE', 'INSTRUMENTAL', 'LOCATIVE']
-            counts = [np.random.randint(10, 50) for _ in cases]
-            colors = plt.cm.Set3(np.linspace(0, 1, len(cases)))
-            axes[0, 1].pie(counts, labels=cases, autopct='%1.1f%%', colors=colors)
-            axes[0, 1].set_title('Case Usage Distribution (Synthetic)')
+            axes[0, 1].set_title('No case observations')
         
         # Case performance comparison
         case_performance = {}
-        for case in set(event["case"] for event in simulation_data["events"]):
-            case_events = [e for e in simulation_data["events"] if e["case"] == case]
+        for case in case_counts:
+            case_events = [e for e in events if e["case"] == case]
             if case_events:
                 avg_confidence = np.mean([e["processed_data"]["confidence"] for e in case_events])
                 case_performance[case] = avg_confidence
@@ -303,38 +314,19 @@ class ComprehensiveVisualizer:
                 axes[1, 0].text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.01,
                                f'{perf:.3f}', ha='center', va='bottom')
         else:
-            # Synthetic data
-            cases = ['ACCUSATIVE', 'DATIVE', 'GENITIVE', 'INSTRUMENTAL', 'LOCATIVE']
-            performances = [np.random.uniform(0.6, 0.9) for _ in cases]
-            bars = axes[1, 0].bar(cases, performances, color='skyblue')
-            axes[1, 0].set_ylabel('Average Confidence')
-            axes[1, 0].set_title('Case Performance Comparison (Synthetic)')
-            axes[1, 0].tick_params(axis='x', rotation=45)
+            axes[1, 0].set_title('No confidence observations')
         
         # Case transition heatmap
-        transition_matrix = np.zeros((5, 5))
-        case_list = ['ACCUSATIVE', 'DATIVE', 'GENITIVE', 'INSTRUMENTAL', 'LOCATIVE']
-        case_to_idx = {case: i for i, case in enumerate(case_list)}
-        
-        for (from_case, to_case), count in case_transitions.items():
-            if from_case in case_to_idx and to_case in case_to_idx:
-                i, j = case_to_idx[from_case], case_to_idx[to_case]
-                transition_matrix[i, j] = count
-        
-        if np.sum(transition_matrix) == 0:
-            # Synthetic transitions
-            for i in range(5):
-                for j in range(5):
-                    if i != j:
-                        transition_matrix[i, j] = np.random.randint(0, 10)
-        
-        im = axes[1, 1].imshow(transition_matrix, cmap='YlOrRd')
-        axes[1, 1].set_xticks(range(5))
-        axes[1, 1].set_yticks(range(5))
-        axes[1, 1].set_xticklabels(case_list, rotation=45)
-        axes[1, 1].set_yticklabels(case_list)
-        axes[1, 1].set_title('Case Transition Matrix')
-        plt.colorbar(im, ax=axes[1, 1])
+        if case_counts:
+            case_list = list(case_counts)
+            matrix = [[case_transitions[a, b] for b in case_list] for a in case_list]
+            im = axes[1, 1].imshow(matrix, cmap="YlOrRd", vmin=0, vmax=max(1, np.max(matrix)))
+            axes[1, 1].set_xticks(range(len(case_list)), case_list, rotation=45)
+            axes[1, 1].set_yticks(range(len(case_list)), case_list)
+            axes[1, 1].set(title="Case Transition Matrix", xlabel="To case", ylabel="From case")
+            fig.colorbar(im, ax=axes[1, 1])
+        else:
+            axes[1, 1].set_title("No case observations")
         
         plt.tight_layout()
         plt.savefig(os.path.join(self.case_dir, "case_effectiveness_analysis.png"), 
@@ -495,4 +487,4 @@ class ComprehensiveVisualizer:
         anim = animation.FuncAnimation(fig, animate_swarm, frames=50, interval=100, blit=False)
         anim.save(os.path.join(self.swarm_dir, "swarm_movement_animation.gif"), 
                  writer='pillow', fps=10)
-        plt.close() 
+        plt.close()

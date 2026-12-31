@@ -491,3 +491,18 @@ class TestTransitionsArePerInsect:
         result = analyzer.analyze_case_effectiveness()
         assert result["case_transitions"]["total_transitions"] == 0
         assert result["case_transitions"]["transition_types"] == {}
+
+    def test_saved_report_serializes_state_transition_keys(self, tmp_path):
+        self._write_interleaved_log(tmp_path)
+        analyzer = SimulationEffectivenessAnalyzer(output_dir=str(tmp_path))
+        report = analyzer.generate_comprehensive_report()
+        assert report["behavioral_analysis"]["state_transitions"] == {
+            ("foraging", "foraging"): 2,
+            ("resting", "resting"): 2,
+        }
+        path = analyzer.save_assessment_report(report, "assessment.json")
+        saved = json.loads(Path(path).read_text())
+        assert saved["behavioral_analysis"]["state_transitions"] == {
+            "foraging->foraging": 2,
+            "resting->resting": 2,
+        }

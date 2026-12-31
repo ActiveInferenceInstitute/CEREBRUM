@@ -98,7 +98,9 @@ class TestInsectBaseModels:
         # Process sensory input
         processed = model.process_sensory_input(sensory_input)
         
-        assert isinstance(processed, dict)
+        assert {key: value.shape for key, value in processed.items()} == {
+            "visual": (200,), "olfactory": (150,), "pheromonal": (150,),
+        }
         assert len(model.sensory_history) == 1
     
     def test_action_selection(self):

@@ -5,6 +5,7 @@ Provides quick setup, testing, and validation of the CEREBRUM framework
 """
 
 import argparse
+import importlib
 import logging
 import os
 import subprocess
@@ -31,9 +32,9 @@ def check_python_version() -> bool:
     return True
 
 def check_dependencies() -> bool:
-    """Check if required dependencies are installed."""
+    """Check the import names for the base dependencies in pyproject.toml."""
     required_packages = [
-        'numpy', 'scipy', 'pandas', 'matplotlib', 'seaborn', 'sklearn'
+        'numpy', 'scipy', 'matplotlib', 'imageio', 'networkx', 'sklearn'
     ]
     
     missing = []
@@ -46,7 +47,7 @@ def check_dependencies() -> bool:
             print(f"❌ {package} is missing")
     
     if missing:
-        print(f"\n📦 Install missing packages with: uv pip install {' '.join(missing)}")
+        print("\n📦 Install the project dependencies with uv pip install -e .")
         return False
     
     return True
@@ -56,22 +57,14 @@ def install_dependencies(dev: bool = False) -> bool:
     logger = logging.getLogger('cerebrum-setup')
 
     try:
-        # Install production dependencies
-        logger.info("Installing production dependencies...")
-        subprocess.run(['uv', 'pip', 'install', '-e', '.'], 
-                      check=True, capture_output=True)
-        print("✅ Production dependencies installed")
-        
-        if dev:
-            # Install development dependencies
-            logger.info("Installing development dependencies...")
-            subprocess.run(['uv', 'pip', 'install', '-e', '.[dev]'], 
-                          check=True, capture_output=True)
-            print("✅ Development dependencies installed")
-        
+        # The development extra already includes the project's base dependencies.
+        target = '.[dev]' if dev else '.'
+        logger.info("Installing dependencies for %s...", target)
+        subprocess.run(['uv', 'pip', 'install', '-e', target], check=True, capture_output=True)
+        print("✅ Development dependencies installed" if dev else "✅ Production dependencies installed")
         return True
         
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         logger.error(f"Failed to install dependencies: {e}")
         print("❌ Failed to install dependencies")
         return False
@@ -237,13 +230,18 @@ def run_setup(args: argparse.Namespace) -> bool:
     
     # Check dependencies
     print("\n3. Checking dependencies...")
-    if not check_dependencies():
-        if args.install_deps:
-            print("\n📦 Installing dependencies...")
-            if not install_dependencies(dev=args.dev):
-                return False
-        else:
-            success = False
+    base_ready = check_dependencies()
+    # The base import check says nothing about the requested development tools.
+    if args.install_deps and (args.dev or not base_ready):
+        print("\n📦 Installing dependencies...")
+        if not install_dependencies(dev=args.dev):
+            return False
+        importlib.invalidate_caches()
+        print("\nRechecking dependencies...")
+        if not check_dependencies():
+            return False
+    elif not base_ready:
+        success = False
     
     # Create output directories
     print("\n4. Creating output directories...")
@@ -252,7 +250,8 @@ def run_setup(args: argparse.Namespace) -> bool:
     # Setup pre-commit (if requested)
     if args.setup_precommit:
         print("\n5. Setting up pre-commit hooks...")
-        setup_pre_commit()
+        if not setup_pre_commit():
+            success = False
     
     # Run basic tests
     if args.run_tests:
@@ -283,7 +282,7 @@ def main():
     parser.add_argument('--install-deps', action='store_true', 
                        help='Install dependencies if missing')
     parser.add_argument('--dev', action='store_true',
-                       help='Install development dependencies')
+                       help='Include development dependencies with --install-deps')
     parser.add_argument('--setup-precommit', action='store_true',
                        help='Setup pre-commit hooks')
     parser.add_argument('--run-tests', action='store_true',
