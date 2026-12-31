@@ -75,6 +75,22 @@ def summarize_cases(events: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, 
     }
 
 
+def _json_safe_report(value: Any) -> Any:
+    """Rewrite non-string mapping keys so a report with tuple transitions serializes."""
+    if isinstance(value, Mapping):
+        safe = {}
+        for key, item in value.items():
+            if isinstance(key, tuple):
+                key = "->".join(str(part) for part in key)
+            elif not isinstance(key, str):
+                key = str(key)
+            safe[key] = _json_safe_report(item)
+        return safe
+    if isinstance(value, (list, tuple)):
+        return [_json_safe_report(item) for item in value]
+    return value
+
+
 class SimulationEffectivenessAnalyzer:
     """
     Comprehensive analyzer for simulation effectiveness and data quality.
@@ -425,7 +441,7 @@ class SimulationEffectivenessAnalyzer:
         report_path = os.path.join(self.output_dir, filename)
         os.makedirs(self.output_dir, exist_ok=True)
         with open(report_path, 'w', encoding="utf-8") as f:
-            json.dump(report, f, indent=2, default=str)
+            json.dump(_json_safe_report(report), f, indent=2, default=str)
         
         print(f"Assessment report saved to: {report_path}")
         return report_path

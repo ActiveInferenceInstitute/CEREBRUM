@@ -65,7 +65,11 @@ def test_interleaved_insects_do_not_create_transitions(organizer):
     record_step()
     record_step()
     assert summarize_cases(events) == {"case_usage": {"NOM": 2, "DAT": 2}, "case_transitions": {}}
-    assert analyzer.analyze_behavioral_patterns()["state_transitions"] == {}
+    # Same-insect pairs are self-transitions; no pair crosses between the two ants.
+    assert analyzer.analyze_behavioral_patterns()["state_transitions"] == {
+        ("idle", "idle"): 1,
+        ("foraging", "foraging"): 1,
+    }
     stationary = analyzer.analyze_case_effectiveness()
     assert stationary["case_transitions"]["total_transitions"] == 0
     assert "No case transitions observed" in stationary["issues"]
