@@ -118,6 +118,23 @@ class SimulationEffectivenessAnalyzer:
         )
         return quality_metrics
     
+    @staticmethod
+    def _consecutive_events_per_insect(events_data):
+        """Pair each event with the next event logged for the same insect.
+
+        The event log interleaves all insects in one file, so adjacent lines
+        usually belong to different insects. A transition is only meaningful
+        between two successive events of one ``insect_id``.
+        """
+        last_event = {}
+        pairs = []
+        for event in events_data:
+            insect_id = event.get("insect_id", "unknown")
+            if insect_id in last_event:
+                pairs.append((last_event[insect_id], event))
+            last_event[insect_id] = event
+        return pairs
+
     def analyze_behavioral_patterns(self) -> Dict[str, Any]:
         """
         Analyze behavioral patterns and state transitions.
@@ -143,9 +160,9 @@ class SimulationEffectivenessAnalyzer:
             
             # Analyze state transitions
             state_transitions = []
-            for i in range(len(events_data) - 1):
-                current_state = events_data[i].get("behavioral_state", "unknown")
-                next_state = events_data[i + 1].get("behavioral_state", "unknown")
+            for current_event, next_event in self._consecutive_events_per_insect(events_data):
+                current_state = current_event.get("behavioral_state", "unknown")
+                next_state = next_event.get("behavioral_state", "unknown")
                 state_transitions.append((current_state, next_state))
             
             transition_counts = Counter(state_transitions)
@@ -199,9 +216,9 @@ class SimulationEffectivenessAnalyzer:
             
             # Analyze case transitions
             case_transitions = []
-            for i in range(len(events_data) - 1):
-                current_case = events_data[i].get("case", "unknown")
-                next_case = events_data[i + 1].get("case", "unknown")
+            for current_event, next_event in self._consecutive_events_per_insect(events_data):
+                current_case = current_event.get("case", "unknown")
+                next_case = next_event.get("case", "unknown")
                 if current_case != next_case:
                     case_transitions.append((current_case, next_case))
             
