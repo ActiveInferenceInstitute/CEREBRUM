@@ -358,7 +358,7 @@ class OpenRouterClient:
             model=model or self.config.default_model,
             messages=messages,
             temperature=self.config.temperature if temperature is None else temperature,
-            max_tokens=max_tokens or self.config.max_tokens,
+            max_tokens=self.config.max_tokens if max_tokens is None else max_tokens,
             **kwargs
         )
     
@@ -409,7 +409,7 @@ class OpenRouterClient:
             model=model or self.config.default_model,
             messages=messages,
             temperature=self.config.temperature if temperature is None else temperature,
-            max_tokens=max_tokens or self.config.max_tokens,
+            max_tokens=self.config.max_tokens if max_tokens is None else max_tokens,
             stream=True,
             **kwargs
         )
@@ -439,7 +439,7 @@ class OpenRouterClient:
             model=model or self.config.default_model,
             messages=messages,
             temperature=self.config.temperature if temperature is None else temperature,
-            max_tokens=max_tokens or self.config.max_tokens,
+            max_tokens=self.config.max_tokens if max_tokens is None else max_tokens,
             **kwargs
         )
     
@@ -490,7 +490,7 @@ class OpenRouterClient:
             model=model or self.config.default_model,
             messages=messages,
             temperature=self.config.temperature if temperature is None else temperature,
-            max_tokens=max_tokens or self.config.max_tokens,
+            max_tokens=self.config.max_tokens if max_tokens is None else max_tokens,
             stream=True,
             **kwargs
         )

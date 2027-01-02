@@ -337,6 +337,38 @@ def test_explicit_zero_temperature_reaches_sdk_payload(asynchronous, streaming):
         assert server.requests[0]["temperature"] == 0
 
 
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("streaming", [False, True])
+def test_explicit_zero_max_tokens_reaches_sdk_payload(asynchronous, streaming):
+    """0 is a token cap, not a missing value. None still uses the configured default."""
+    reply = stream_reply("zero") if streaming else completion_reply("zero")
+    with OpenRouterHTTP([reply, reply]) as server:
+        async def run_async():
+            async with async_openrouter_client(server, max_tokens=17) as client:
+                if streaming:
+                    async for _chunk in client.async_chat_completion_stream(
+                        MESSAGES, max_tokens=0,
+                    ):
+                        pass
+                    async for _chunk in client.async_chat_completion_stream(MESSAGES):
+                        pass
+                else:
+                    await client.async_chat_completion(MESSAGES, max_tokens=0)
+                    await client.async_chat_completion(MESSAGES)
+
+        if asynchronous:
+            asyncio.run(run_async())
+        else:
+            with openrouter_client(server, max_tokens=17) as client:
+                if streaming:
+                    list(client.chat_completion_stream(MESSAGES, max_tokens=0))
+                    list(client.chat_completion_stream(MESSAGES))
+                else:
+                    client.chat_completion(MESSAGES, max_tokens=0)
+                    client.chat_completion(MESSAGES)
+        assert [payload["max_tokens"] for payload in server.requests] == [0, 17]
+
+
 def test_closing_sync_stream_releases_connection_without_success():
     with OpenRouterHTTP([stream_reply("first", done=False, hold_open=True)]) as server, openrouter_client(
         server,
